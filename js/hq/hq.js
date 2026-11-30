@@ -99,6 +99,7 @@ const Hq = {
             <a href="#" data-hq="route">방문 루트 보내기</a>
             ${this.feat('signup') ? '<a href="#" data-hq="invite">팀원 초대 (회사 코드)</a>' : ''}
             <a href="secretary.html">세일즈톡 · 일정 (기존 화면)</a>
+            <a href="#" data-hq="withdraw">회원 탈퇴</a>
           </nav>
           <p class="hq-tpl">${esc(Templates.type(t).name)} · <b>${esc(t.name)}</b><br>성과 단계 '${esc(Templates.winStage(t))}' · <a href="#" data-hq="changeind">업종 바꾸기</a></p>
         </aside>
@@ -232,6 +233,7 @@ const Hq = {
     }
     else if (k === 'close') this.close();
     else if (k === 'exitdemo') Store.exitDemo();
+    else if (k === 'withdraw') U.withdraw();
   },
 };
 
