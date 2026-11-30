@@ -61,7 +61,7 @@
   </style>
 </head>
 <body>
-  <header><div class="co" id="co">CEO PLANNER</div><h1 id="ttl">미팅 초대</h1></header>
+  <header><div class="co" id="co">SALES PLANNER</div><h1 id="ttl">미팅 초대</h1></header>
   <main id="root"><div class="msg">초대장을 여는 중…</div></main>
   <script>
   /* 세일즈플래너 — 손님용 미팅 초대장 (로그인·설치 없이)
@@ -96,7 +96,7 @@
       ['t', 'c', 'l', 'n', 'id'].forEach(function (k) { if (inv[k] != null) inv[k] = String(inv[k]).slice(0, 200); });
     }
     if (!inv || !inv.t || !inv.d || !inv.s) { root.innerHTML = '<div class="msg"><b>초대장을 열 수 없어요</b><br>받으신 링크 전체를 다시 눌러 주세요.</div>'; return; }
-    document.getElementById('co').textContent = inv.c || 'CEO PLANNER';
+    document.getElementById('co').textContent = inv.c || 'SALES PLANNER';
     document.getElementById('ttl').textContent = inv.t;
     document.title = (inv.c ? inv.c + ' · ' : '') + inv.t;
     var KEY = 'sp_inv_' + (inv.id || (inv.d + inv.s + inv.t)).slice(0, 40);

@@ -35,7 +35,7 @@ const Hq = {
         <p class="hq-muted">고르면 상황판 숫자 · 진행 단계 · 팀원 앱 메뉴가 그 영업에 맞게 짜여요. 나중에 바꿀 수 있어요.</p>
         ${Object.values(TY).map(ty => `<section class="hq-card"><h2>${esc(ty.name)} <span class="hq-muted">${esc(ty.desc)}</span></h2>
           <div class="hq-indgrid">${Templates.list(ty.id).map(x => `<button class="hq-ind ${x.rep ? 'rep' : ''}" data-hq="pick" data-id="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.stages.join(' → '))}</small></button>`).join('')}
-          <button class="hq-ind" data-hq="pickcustom" data-type="${ty.id}"><b>그 밖의 ${esc(ty.short)} 영업</b><small>업종 이름을 직접 적어요</small></button></div></section>`).join('')}
+          <button class="hq-ind" data-hq="pickcustom" data-type="${ty.id}"><b>그 밖의 ${esc(ty.name)}</b><small>업종 이름을 직접 적어요</small></button></div></section>`).join('')}
         ${HqStore.data && HqStore.data.templateId ? '<button class="hq-btn" data-hq="cancelpick">바꾸지 않고 돌아가기</button>' : ''}
       </div>`;
   },
@@ -57,7 +57,8 @@ const Hq = {
   pendingRoutes(repId) { return HqStore.data.schedules.filter(s => s.createdBy === 'secretary' && !s.ackAt && s.date >= U.today() && s.status !== 'cancelled' && (!repId || s.repId === repId)); },
   overdue() {
     const t = this.tpl();
-    return HqStore.data.customers.flatMap(c => Templates.followups(t, c, U.today()).filter(f => f.overdue).map(f => Object.assign(f, { name: c.name, repId: c.repId })));
+    return HqStore.data.customers.flatMap(c => Templates.followups(t, c, U.today()).filter(f => f.overdue).map(f => Object.assign(f, { name: c.name, repId: c.repId })))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));   // 오래 밀린 것부터
   },
   view: 'today',
   repsSorted() { return HqStore.data.reps.slice(); },
@@ -87,7 +88,7 @@ const Hq = {
     const actLine = a => esc(this.actText(a));
     const longDate = (() => { const x = this.now(); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${U.WEEK[x.getDay()]}요일 · ${U.hm(x)} 기준`; })();
     document.getElementById('root').innerHTML = `
-      ${Store.mode === 'demo' ? `<div class="hq-demo">데모 화면이에요 — 가상 팀 5명 · 가상 ${this.noun()} 30곳.${Store.forcedDemo ? ' <button data-hq="exitdemo">데모 끝내기</button>' : ''}</div>` : ''}
+      ${Store.mode === 'demo' ? `<div class="hq-demo">데모 화면이에요 — 가상 팀 5명 · 가상 ${this.noun()} 30${Templates.type(this.tpl()).id === 'personal' ? '명' : '곳'}.${Store.forcedDemo ? ' <button data-hq="exitdemo">데모 끝내기</button>' : ''}</div>` : ''}
       ${HqStore.error ? `<div class="hq-demo hq-err">일부를 불러오지 못했어요: ${esc(HqStore.error)}</div>` : ''}
       <div class="hq-shell">
         <aside class="hq-side">
@@ -98,7 +99,7 @@ const Hq = {
             <a href="#" data-hq="assign">${this.noun()} 배정</a>
             <a href="#" data-hq="route">방문 루트 보내기</a>
             ${this.feat('signup') ? '<a href="#" data-hq="invite">팀원 초대 (회사 코드)</a>' : ''}
-            <a href="secretary.html">세일즈톡 · 일정 (기존 화면)</a>
+            <a href="secretary.html">세일즈톡 · 팀원 일정</a>
             <a href="#" data-hq="withdraw">회원 탈퇴</a>
           </nav>
           <p class="hq-tpl">${esc(Templates.type(t).name)} · <b>${esc(t.name)}</b><br>성과 단계 '${esc(Templates.winStage(t))}' · <a href="#" data-hq="changeind">업종 바꾸기</a></p>
@@ -126,7 +127,7 @@ const Hq = {
               </table></div>
             </section>
             <section class="hq-card">
-              <h2>진행 단계 전체 <span class="hq-muted">${this.noun()} ${d.customers.length}곳</span></h2>
+              <h2>진행 단계 전체 <span class="hq-muted">${this.noun()} ${d.customers.length}${Templates.type(t).id === 'personal' ? '명' : '곳'}</span></h2>
               ${t.stages.map((s, i) => `<div class="hq-bar"><span>${esc(s)}</span><i><u style="width:${Math.round(counts[i] / maxC * 100)}%"></u></i><b>${counts[i]}</b></div>`).join('')}
             </section>
           </div>
