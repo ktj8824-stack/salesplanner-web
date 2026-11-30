@@ -79,6 +79,16 @@ const HqStore = {
       const r = reps[i % reps.length], st = T.stages[Math.min(T.stages.length - 1, [0, 1, 2, 1, 0, 2, 3, 1, 2, 4][i % 10])], ago = (i * 7) % 26;
       const fields = type === 'route' ? { cycle: ['매주', '2주', '한 달'][i % 3], unpaid: i % 4 === 0 ? 30 + i * 5 : 0 } : type === 'b2b' ? { amount: 500 + (i * 370) % 5000, chance: ['10%', '30%', '50%', '70%', '90%'][i % 5] } : {};
       const c = { id: 'c' + i, repId: r.id, templateId: tid, name: p, phone: '', stage: st, fields, stageAt: U.addDays(t, -ago), lastActivityAt: U.addDays(t, -((i * 5) % 70)), birthday: null, owner: 'company', source: i % 4 ? 'manual' : 'hq', nextContact: null };
+      const NOTES = ['보험료 부담된다고 함', '다음 달에 다시 보자고 함', '경쟁사 견적도 받는 중', '가족과 상의한다고 함', '샘플 반응 좋음', '단가 조금 더 맞춰 달라고 함'];
+      if (type === 'route') {
+        fields.__grade = ['A', 'B', 'C'][i % 3];
+        if (fields.unpaid) { fields.__ar = [{ d: U.addDays(t, -(8 + i * 3)), a: fields.unpaid }]; if (i === 8) fields.__miss = 2; }
+      }
+      if (type === 'b2b' && i % 3 === 0) fields.__people = [{ name: '박 상무', role: '결정권자', met: i % 2 === 0, side: '' }, { name: '이 과장', role: '실무', met: true, side: 'ours' }];
+      if (type === 'personal' && i % 5 === 0 && i > 0) fields.referrer = people[i - 5];
+      if (i % 7 === 3) c.nextContact = { date: U.addDays(t, -2), task: '약속한 연락' };
+      if (i % 4 === 1) activities.push({ id: 'n' + i, customerId: c.id, repId: r.id, kind: 'memo', date: U.addDays(t, -((i * 5) % 70)), by: 'user', body: { text: NOTES[i % NOTES.length] } });
+      if (type === 'route') for (let k = 0; k < (3 - i % 3); k++) activities.push({ id: `v${i}-${k}`, customerId: c.id, repId: r.id, kind: 'visit', date: U.addDays(t, -(k * 6 + (i % 5))), by: 'user', body: { tags: [['만남'], ['못 만남'], ['만남', '신제품 관심']][k % 3] } });
       customers.push(c);
       if (ago < 20) activities.push({ id: 'a' + i, customerId: c.id, repId: r.id, kind: 'stage', date: c.stageAt, by: i % 3 ? 'user' : 'auto', body: { from: T.stages[Math.max(0, T.stages.indexOf(st) - 1)], to: st } });
       if (i % 3 === 0) activities.push({ id: 'm' + i, customerId: c.id, repId: r.id, kind: 'call', date: U.addDays(t, -(i % 3)), by: 'user', body: { minutes: 3 + (i % 9), result: ['good', 'hold', 'later'][i % 3] } });

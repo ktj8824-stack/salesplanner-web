@@ -59,19 +59,32 @@ const Hq = {
     const t = this.tpl();
     return HqStore.data.customers.flatMap(c => Templates.followups(t, c, U.today()).filter(f => f.overdue).map(f => Object.assign(f, { name: c.name, repId: c.repId })));
   },
+  view: 'today',
+  repsSorted() { return HqStore.data.reps.slice(); },
+  actText(a) {
+    const RES = { good: '좋음', hold: '고민 중', later: '다시 연락', noans: '안 받음', no: '거절' }, b = a.body || {};
+    if (b.message) return `메시지 보냄 — ${String(b.message.text || '').slice(0, 40)}`;
+    if (b.meeting) return `미팅 — ${String(b.meeting.text || '').slice(0, 50)}`;
+    if (b.paid) return `입금 ${b.paid}만 원`;
+    if (a.kind === 'stage') return `${b.from || '처음'} → ${b.to}`;
+    if (a.kind === 'call') return `통화 ${b.minutes || ''}분${b.result ? ' · ' + (RES[b.result] || '') : ''}${b.text ? ' — ' + b.text : ''}`;
+    if (a.kind === 'visit' && b.order) return `주문 ${b.order.items || ''}${b.order.credit ? ' · 외상' : ''}`;
+    if (a.kind === 'visit') return `방문${b.tags && b.tags.length ? ' · ' + b.tags.join(' · ') : ''}${b.text ? ' — ' + b.text : ''}`;
+    return b.text || a.kind;
+  },
   repName(id) { const r = HqStore.data.reps.find(x => x.id === id); return r ? r.name : '팀원'; },
   custName(id) { const c = HqStore.data.customers.find(x => x.id === id); return c ? c.name : '고객'; },
 
   // ---------- 화면 ----------
   render() {
     if (!HqStore.data.templateId || this.picking) return this.renderPick();
+    if (!HqCare.views().some(([k]) => k === this.view)) this.view = 'today';
     const d = HqStore.data, t = this.tpl(), esc = U.esc;
     const reps = d.reps;
     const todayAll = reps.flatMap(r => this.todayOf(r.id)), done = this.doneOf(todayAll);
     const od = this.overdue(), pend = this.pendingRoutes();
     const counts = t.stages.map(s => d.customers.filter(c => c.stage === s).length), maxC = Math.max(1, ...counts);
-    const RES = { good: '좋음', hold: '고민 중', later: '다시 연락', no: '거절' };
-    const actLine = a => a.kind === 'stage' ? `${esc(a.body.from || '처음')} → <b>${esc(a.body.to)}</b>` : a.kind === 'call' ? `통화 ${a.body.minutes || ''}분${a.body.result ? ' · ' + (RES[a.body.result] || '') : ''}` : esc(a.body.text || a.kind);
+    const actLine = a => esc(this.actText(a));
     const longDate = (() => { const x = this.now(); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${U.WEEK[x.getDay()]}요일 · ${U.hm(x)} 기준`; })();
     document.getElementById('root').innerHTML = `
       ${Store.mode === 'demo' ? `<div class="hq-demo">데모 화면이에요 — 가상 팀 5명 · 가상 ${this.noun()} 30곳.${Store.forcedDemo ? ' <button data-hq="exitdemo">데모 끝내기</button>' : ''}</div>` : ''}
@@ -80,7 +93,8 @@ const Hq = {
         <aside class="hq-side">
           <div class="hq-brand"><small>SALES PLANNER</small><b>본사 · 팀장</b></div>
           <nav aria-label="관리 메뉴">
-            <a class="on" href="#">오늘 현황</a>
+            ${HqCare.views().map(([k, l]) => `<a href="#" class="${this.view === k ? 'on' : ''}" data-hqview="${k}">${esc(l)}</a>`).join('')}
+            <span class="hq-navsep"></span>
             <a href="#" data-hq="assign">${this.noun()} 배정</a>
             <a href="#" data-hq="route">방문 루트 보내기</a>
             ${this.feat('signup') ? '<a href="#" data-hq="invite">팀원 초대 (회사 코드)</a>' : ''}
@@ -88,7 +102,7 @@ const Hq = {
           </nav>
           <p class="hq-tpl">${esc(Templates.type(t).name)} · <b>${esc(t.name)}</b><br>성과 단계 '${esc(Templates.winStage(t))}' · <a href="#" data-hq="changeind">업종 바꾸기</a></p>
         </aside>
-        <main class="hq-main">
+        <main class="hq-main">${this.view !== 'today' ? HqCare.main(this.view) : `
           <div class="hq-head">
             <div><div class="hq-muted">${esc(longDate)}</div><h1>오늘 현황</h1></div>
             <div class="hq-btns">${this.feat('signup') ? '<button class="hq-btn" data-hq="invite">팀원 초대</button>' : ''}<button class="hq-btn" data-hq="assign">${this.noun()} 배정</button><button class="hq-btn hq-dark" data-hq="route">방문 루트 보내기</button></div>
@@ -122,9 +136,9 @@ const Hq = {
             </section>
             <section class="hq-card">
               <h2>다시 연락 지연 <span class="hq-muted">${od.length}건</span></h2>
-              ${od.slice(0, 6).map(f => `<div class="hq-act"><b>${esc(f.date.slice(5).replace('-', '.'))}</b><span>${esc(this.repName(f.repId))} · ${esc(f.name)} — ${esc(f.task)}</span></div>`).join('') || '<p class="hq-muted">밀린 연락이 없어요</p>'}
+              ${od.slice(0, 6).map(f => `<div class="hq-act"><b>${esc(f.date.slice(5).replace('-', '.'))}</b><span>${esc(this.repName(f.repId))} · <button class="hq-linkbtn" data-hqc="cust" data-id="${esc(f.customerId)}">${esc(f.name)}</button> — ${esc(f.task)}</span></div>`).join('') || '<p class="hq-muted">밀린 연락이 없어요</p>'}
             </section>
-          </div>
+          </div>`}
         </main>
       </div>`;
   },
@@ -197,6 +211,10 @@ const Hq = {
   },
 
   onClick(e) {
+    const v = e.target.closest('[data-hqview]');
+    if (v) { e.preventDefault(); this.view = v.dataset.hqview; this.render(); window.scrollTo(0, 0); return; }
+    const c = e.target.closest('[data-hqc]');
+    if (c) { e.preventDefault(); HqCare.click(c); return; }
     const el = e.target.closest('[data-hq]'); if (!el) { if (e.target.classList.contains('hq-mback')) this.close(); return; }
     e.preventDefault();
     const k = el.dataset.hq;

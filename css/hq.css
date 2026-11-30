@@ -75,3 +75,25 @@ body.hq { margin: 0; background: #f4f5f8; color: var(--ink); }
 .hq-ind small { color: #888; font-size: 12px; }
 .hq-ind.rep { border-color: #b8913a; background: #fffaf0; }
 .hq-ind:hover { border-color: #b8913a; }
+/* 고객 관리 (팀 버전) */
+.hq-navsep { height: 1px; background: #1b2640; margin: 8px 4px; }
+.hq-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.hq-linkbtn:hover b { text-decoration: underline; }
+.hq-temp { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #eef0f4; color: var(--slate); white-space: nowrap; vertical-align: middle; }
+.hq-temp.hot { background: #fde8e4; color: #b3361f; } .hq-temp.warm { background: #fdf3df; color: #8a5a10; } .hq-temp.cool { background: #e7eef7; color: #2f5687; }
+.hq-cool { color: #2f5687 !important; }
+.hq-tag.cool { background: #e7eef7; color: #2f5687; }
+.hq-tbar { display: grid; grid-template-columns: 90px 1fr 110px; gap: 10px; align-items: center; padding: 6px 0; font-size: 13.5px; }
+.hq-tbar i { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #eef0f4; }
+.hq-tbar u { display: block; height: 100%; }
+.hq-tbar u.hot { background: #d9654b; } .hq-tbar u.warm { background: #e8b04a; } .hq-tbar u.cool { background: #8fa9cc; }
+.hq-tbar b { text-align: right; font-weight: 600; } .hq-tbar em { font-style: normal; }
+.hq-mix { display: flex; gap: 2px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 700; min-width: 200px; }
+.hq-mix span { padding: 5px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hq-mix .a { background: #0b1220; color: #fff; } .hq-mix .b { background: #c9b07a; color: #2a1f08; } .hq-mix .c { background: #e7e1d3; color: #5a4a2a; }
+.hq-mix.ar .b { background: #e8b04a; } .hq-mix.ar .c { background: #d9654b; color: #fff; }
+.hq-modal h3 { margin: 16px 0 4px; font-size: 14px; }
+.hq-facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13.5px; margin: 10px 0 0; }
+.hq-facts dt { color: var(--slate); } .hq-facts dd { margin: 0; font-weight: 600; }
+.hq-mem { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+.hq-kpi a { color: inherit; }
