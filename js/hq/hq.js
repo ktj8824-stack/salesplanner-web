@@ -27,15 +27,15 @@ const Hq = {
 
   /** 회사 업종 고르기 (처음 · 바꾸기). 영업 방식 3가지로 묶어서 */
   renderPick() {
-    const esc = U.esc, TY = Templates.TYPES;
+    const esc = U.esc, TY = Templates.GROUPS;   // 2026-12-08 묶음 5개
     document.getElementById('root').innerHTML = `
       <div class="hq-pick">
         <small class="hq-muted">SALES PLANNER · 본사</small>
         <h1>우리 회사는 어떤 영업을 하나요?</h1>
         <p class="hq-muted">고르면 상황판 숫자 · 진행 단계 · 팀원 앱 메뉴가 그 영업에 맞게 짜여요. 나중에 바꿀 수 있어요.</p>
         ${Object.values(TY).map(ty => `<section class="hq-card"><h2>${esc(ty.name)} <span class="hq-muted">${esc(ty.desc)}</span></h2>
-          <div class="hq-indgrid">${Templates.list(ty.id).map(x => `<button class="hq-ind ${x.rep ? 'rep' : ''}" data-hq="pick" data-id="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.stages.join(' → '))}</small></button>`).join('')}
-          <button class="hq-ind" data-hq="pickcustom" data-type="${ty.id}"><b>그 밖의 ${esc(ty.name)}</b><small>업종 이름을 직접 적어요</small></button></div></section>`).join('')}
+          <div class="hq-indgrid">${Templates.listGroup(ty.id).map(x => `<button class="hq-ind ${x.rep ? 'rep' : ''}" data-hq="pick" data-id="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.stages.join(' → '))}</small></button>`).join('')}
+          <button class="hq-ind" data-hq="pickcustom" data-type="${Templates.has('gen-' + ty.id) ? ty.id : ty.engine}"><b>그 밖의 ${esc(ty.name)}</b><small>업종 이름을 직접 적어요</small></button></div></section>`).join('')}
         ${HqStore.data && HqStore.data.templateId ? '<button class="hq-btn" data-hq="cancelpick">바꾸지 않고 돌아가기</button>' : ''}
       </div>`;
   },
@@ -102,7 +102,7 @@ const Hq = {
             <a href="secretary.html">세일즈톡 · 팀원 일정</a>
             <a href="#" data-hq="withdraw">회원 탈퇴</a>
           </nav>
-          <p class="hq-tpl">${esc(Templates.type(t).name)} · <b>${esc(t.name)}</b><br>성과 단계 '${esc(Templates.winStage(t))}' · <a href="#" data-hq="changeind">업종 바꾸기</a></p>
+          <p class="hq-tpl">${esc(Templates.group(t).name)} · <b>${esc(t.name)}</b><br>성과 단계 '${esc(Templates.winStage(t))}' · <a href="#" data-hq="changeind">업종 바꾸기</a></p>
         </aside>
         <main class="hq-main">${this.view !== 'today' ? HqCare.main(this.view) : `
           <div class="hq-head">
