@@ -4,8 +4,10 @@
    데모: 가상 팀(5명)을 이 브라우저에 만들어 둠
    권한은 서버 규칙(RLS)이 지킴 — 본사는 '회사 고객'과 '공유된 개인 고객'만 보고, 일정은 연결된 팀원 것만 보냄
    ========================================= */
+/** 데모 고객 주소 (방문 루트 보내기에 장소가 자동으로 들어가는지 보이게) */
+const HQ_DEMO_ADDR = ['서울 성동구 성수이로 88', '서울 강남구 테헤란로 152', '서울 송파구 올림픽로 300', '서울 마포구 양화로 45', '서울 영등포구 국제금융로 10', '서울 광진구 능동로 120', '서울 중구 세종대로 110', '경기 성남시 분당구 판교역로 235'];
 const HqStore = {
-  KEY: 'sp_demo_hq_v1',
+  KEY: 'sp_demo_hq_v2',
   data: null,
   error: null,
 
@@ -81,7 +83,7 @@ const HqStore = {
     people.forEach((p, i) => {
       const r = reps[i % reps.length], st = T.stages[Math.min(T.stages.length - 1, [0, 1, 2, 1, 0, 2, 3, 1, 2, 4][i % 10])], ago = (i * 7) % 26;
       const fields = type === 'route' ? { cycle: ['매주', '2주', '한 달'][i % 3], unpaid: i % 4 === 0 ? 30 + i * 5 : 0 } : type === 'b2b' ? { amount: 500 + (i * 370) % 5000, chance: ['10%', '30%', '50%', '70%', '90%'][i % 5] } : {};
-      const c = { id: 'c' + i, repId: r.id, templateId: tid, name: p, phone: '', stage: st, fields, stageAt: U.addDays(t, -ago), lastActivityAt: U.addDays(t, -((i * 5) % 70)), birthday: null, owner: 'company', source: i % 4 ? 'manual' : 'hq', nextContact: null };
+      const c = { id: 'c' + i, repId: r.id, templateId: tid, name: p, phone: '', stage: st, fields, stageAt: U.addDays(t, -ago), lastActivityAt: U.addDays(t, -((i * 5) % 70)), birthday: null, owner: 'company', source: i % 4 ? 'manual' : 'hq', nextContact: null, address: HQ_DEMO_ADDR[i % HQ_DEMO_ADDR.length] };
       const NOTES = ['보험료 부담된다고 함', '다음 달에 다시 보자고 함', '경쟁사 견적도 받는 중', '가족과 상의한다고 함', '샘플 반응 좋음', '단가 조금 더 맞춰 달라고 함'];
       if (type === 'route') {
         fields.__grade = ['A', 'B', 'C'][i % 3];

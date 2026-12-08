@@ -169,9 +169,12 @@ const Hq = {
   openRoute() {
     const d = HqStore.data; if (!d.reps.length) return U.toast('루트를 보낼 영업사원이 아직 없어요');
     let rep = d.reps[0].id;
-    const row = i => `<div class="hq-stop" data-i="${i}"><input name="start" type="time" value="${['10:00', '11:30', '14:00', '15:30', '17:00'][i] || '10:00'}" aria-label="시간">
-      <select name="cust" aria-label="고객">${d.customers.filter(c => c.repId === rep).map((c, k, all) => `<option value="${U.esc(c.id)}" ${k === i % Math.max(1, all.length) ? 'selected' : ''}>${U.esc(c.name)} · ${U.esc(c.stage)}</option>`).join('')}</select>
-      <input name="loc" placeholder="장소" aria-label="장소" maxlength="80"><input name="tm" type="number" min="0" max="300" value="20" aria-label="이동 분"></div>`;
+    // 2026-12-08 점검: 고객을 골라도 장소가 빈칸(카드엔 주소가 있음) → 고른 고객 주소를 장소에 자동으로 (고치면 그대로 둠)
+    const addrOf = id => { const c = d.customers.find(x => x.id === id); return (c && c.address) || ''; };
+    const row = i => { const mine = d.customers.filter(c => c.repId === rep), sel = mine[i % Math.max(1, mine.length)];
+      return `<div class="hq-stop" data-i="${i}"><input name="start" type="time" value="${['10:00', '11:30', '14:00', '15:30', '17:00'][i] || '10:00'}" aria-label="시간">
+      <select name="cust" aria-label="고객">${mine.map(c => `<option value="${U.esc(c.id)}" ${sel && c.id === sel.id ? 'selected' : ''}>${U.esc(c.name)} · ${U.esc(c.stage)}</option>`).join('')}</select>
+      <input name="loc" placeholder="장소 (고객 주소가 없으면 적어 주세요)" aria-label="장소" maxlength="80" value="${U.esc(sel ? addrOf(sel.id).slice(0, 80) : '')}" data-auto="1"><input name="tm" type="number" min="0" max="300" value="20" aria-label="이동 분"></div>`; };
     const m = this.modal(`<h2>방문 루트 보내기</h2><p class="hq-muted">보내면 영업사원 앱 홈에 '확인 대기'로 가고, 출발 알람이 자동으로 잡혀요.</p>
       <form><div class="hq-two"><label>영업사원<select name="rep">${this.repOptions(rep)}</select></label><label>날짜<input name="date" type="date" required value="${U.addDays(U.today(), 1)}"></label></div>
       <div class="hq-stops-head"><span>시간</span><span>${this.noun()}</span><span>장소</span><span>이동(분)</span></div>
@@ -181,6 +184,12 @@ const Hq = {
     const box = m.querySelector('.hq-stops');
     m.querySelector('[name=rep]').onchange = e => { rep = e.target.value; box.innerHTML = row(0) + row(1) + row(2); };
     m.querySelector('[data-addstop]').onclick = () => { const n = box.children.length; if (n < 8) box.insertAdjacentHTML('beforeend', row(n)); };
+    box.addEventListener('change', e => {
+      if (e.target.name !== 'cust') return;
+      const loc = e.target.closest('.hq-stop').querySelector('[name=loc]');
+      if (loc.dataset.auto === '1' || !loc.value.trim()) { loc.value = addrOf(e.target.value).slice(0, 80); loc.dataset.auto = '1'; }
+    });
+    box.addEventListener('input', e => { if (e.target.name === 'loc') e.target.dataset.auto = '0'; });
     m.querySelector('form').onsubmit = async e => {
       e.preventDefault(); const f = e.target;
       const stops = [...box.children].map(r => ({ start: r.querySelector('[name=start]').value, customerId: r.querySelector('[name=cust]').value, location: r.querySelector('[name=loc]').value.trim(), travelMin: r.querySelector('[name=tm]').value }))

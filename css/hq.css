@@ -53,7 +53,8 @@ body.hq { margin: 0; background: #f4f5f8; color: var(--ink); }
 .hq-modal label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--slate); }
 .hq-modal input, .hq-modal select { min-height: 44px; border: 1px solid #d5dae3; border-radius: 10px; padding: 0 10px; font: inherit; color: var(--ink); background: #fff; min-width: 0; }
 .hq-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.hq-stops-head, .hq-stop { display: grid; grid-template-columns: 96px 1.4fr 1fr 72px; gap: 6px; }
+.hq-stops-head, .hq-stop { display: grid; grid-template-columns: 118px 1.2fr 1.3fr 64px; gap: 6px; }
+.hq-stop input[type=time] { min-width: 0; font-variant-numeric: tabular-nums; }
 .hq-stops-head span { font-size: 12px; color: var(--slate); }
 .hq-stops { display: flex; flex-direction: column; gap: 6px; }
 .hq-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }

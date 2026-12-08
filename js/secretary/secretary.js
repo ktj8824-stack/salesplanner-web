@@ -21,7 +21,7 @@ const Sec = {
     const root = document.getElementById('root');
     try { await Store.init('secretary'); }
     catch (e) { root.innerHTML = U.failBox(e); return; }
-    if (Store.needsLogin) return Login.render(root, '세일즈플래너 비서실 로그인', () => this.boot());
+    if (Store.needsLogin) return Login.render(root, '세일즈플래너 본사 로그인', () => this.boot());
     this.boot();
   },
 
@@ -90,16 +90,16 @@ const Sec = {
         ${color ? `<i class="sw" style="background:${color}"></i>` : ''}<span class="side-txt">${label}</span><span class="side-count">${count}</span></button>`;
     const el = document.getElementById('side');
     el.innerHTML = `
-      <div class="brand"><img src="icon.svg" alt="" width="36" height="36"><div><b>세일즈플래너</b><small>비서실 일정 관제</small></div></div>
-      <div class="ceo-card"><span class="avatar">${U.esc((p.name || '대').slice(0, 1))}</span>
-        <span class="side-txt"><b>${U.esc(p.name || '영업사원')}님</b><small>담당 ${U.esc(p.secretaryName || '팀장')} · ${U.esc(p.driverName || '기사')}</small></span></div>
+      <div class="brand"><img src="icon.svg" alt="" width="36" height="36"><div><b>세일즈플래너</b><small>팀원 일정 · 세일즈톡</small></div></div>
+      <div class="ceo-card"><span class="avatar">${U.esc((p.name || '영').slice(0, 1))}</span>
+        <span class="side-txt"><b>${U.esc(p.name || '영업사원')}님</b><small>${this.repPicker()}</small></span></div>
       <div class="side-sec grow"><div class="side-title">분류 · 앞으로 30일</div>
         <div class="side-list">
           ${item('all', '전체 일정', upcoming.length, '')}
-          ${cats.map(([k, c]) => item(k, c.label, upcoming.filter(s => s.category === k).length, this.CAT_COLOR[k])).join('')}
+          ${cats.filter(([k]) => ['external', 'meeting'].includes(k) || upcoming.some(s => s.category === k)).map(([k, c]) => item(k, c.label, upcoming.filter(s => s.category === k).length, this.CAT_COLOR[k])).join('')}
         </div></div>
       <div class="side-foot">
-        <a class="side-btn" href="${U.esc(CEOP_CONFIG.APP_URL)}" target="_blank">${Icon.svg('phone', 16)} CEO 앱 열기</a>
+        <a class="side-btn" href="${U.esc(CEOP_CONFIG.APP_URL)}" target="_blank">${Icon.svg('phone', 16)} 영업사원 앱 열기</a>
         <button class="side-btn" data-accounts>${Icon.svg('user', 16)} 계정 관리</button>
         <button class="side-btn" data-billing>${Icon.svg('file', 16)} ${Plan.isFree() ? '이용 안내' : '구독 · 결제'}<small class="side-sub">${U.esc(Plan.summary())}</small></button>
         <a class="side-btn dim" href="privacy.html" target="_blank">개인정보 처리방침</a>
@@ -107,6 +107,7 @@ const Sec = {
         <button class="side-btn dim" data-withdraw>회원 탈퇴</button>
       </div>`;
     el.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { this.filter = b.dataset.filter; this.refresh(); }));
+    el.querySelector('[data-rep]')?.addEventListener('change', e => { try { localStorage.setItem('sp_sec_rep', e.target.value); } catch { /* */ } location.reload(); });
     el.querySelector('[data-reset]')?.addEventListener('click', () => { if (confirm('데모 데이터를 처음 상태로 되돌릴까요?')) Store.resetDemo(); });
     el.querySelector('[data-logout]')?.addEventListener('click', () => Store.signOut());
     el.querySelector('[data-withdraw]')?.addEventListener('click', () => U.withdraw());
@@ -121,7 +122,7 @@ const Sec = {
     back.innerHTML = `<div class="modal free-info" role="dialog" aria-label="이용 안내" style="max-width:460px;width:100%">
       <div class="ed-head"><div><h3>이용 안내</h3><p class="muted small">${U.esc(Plan.FREE_TEXT)}</p></div><button class="icon-btn" data-close aria-label="닫기">${Icon.svg('x', 18)}</button></div>
       <div class="ed-body" style="display:block"><p style="margin:0 0 10px"><b>${U.esc(Plan.FREE_TEXT)}</b>로 모든 기능을 쓸 수 있어요.</p>
-        <ul style="margin:0 0 12px;padding-left:18px;line-height:1.7"><li>본사 웹 · 영업사원 앱 · 기사님 계정</li><li>AI 비서 — 말로 일정 등록 · 변경 · 미루기</li><li>역산 알림 · 동선 확인 · 세일즈톡 · 손님 초대장</li></ul>
+        <ul style="margin:0 0 12px;padding-left:18px;line-height:1.7"><li>본사 웹 · 영업사원 앱</li><li>AI 비서 — 말로 일정 등록 · 변경 · 미루기</li><li>역산 알림 · 동선 확인 · 세일즈톡 · 손님 초대장</li></ul>
         <p class="muted small" style="margin:0">무료 기간이 끝나기 전에 요금과 결제 방법을 미리 알려 드려요. 그때까지 결제 정보는 받지 않아요.</p></div>
       <div class="ed-foot"><button class="btn primary" data-close>확인</button></div></div>`;
     document.body.appendChild(back);
@@ -157,7 +158,7 @@ const Sec = {
           ${['basic', 'premium'].map(k => `<div class="bill-plan${s.plan === k ? ' on' : ''}"><b>${Plan.NAMES[k]}</b><span class="pr">${Plan.won(P[k])}<small> / 월 · VAT 별도</small></span>
             <ul>${Plan.FEATURES[k].map(f => `<li>${U.esc(f)}</li>`).join('')}</ul></div>`).join('')}
         </div>
-        <p class="muted small" style="margin:0">가격은 VAT 별도 (결제 시 부가세 10% 추가) · 추가 임원 1명당 월 ${Plan.won(P.perExec)} · 비서 · 기사 계정은 무료${s.extraExecs ? ` · 지금 추가 임원 ${s.extraExecs}명` : ''}</p>
+        <p class="muted small" style="margin:0">가격은 VAT 별도 (결제 시 부가세 10% 추가) · 추가 영업사원 1명당 월 ${Plan.won(P.perExec)} · 팀장 계정은 무료${s.extraExecs ? ` · 지금 추가 영업사원 ${s.extraExecs}명` : ''}</p>
         ${(() => { const c = Store.company() || {}; const np = c.nextPlan || (c.nextExtraExecs != null ? c.plan : null);
           return s.active && s.plan !== 'trial' && np ? `<p class="small" style="margin:0; background:var(--brass-soft); border-radius:10px; padding:8px 12px;">${Plan.md(s.until)}부터 ${U.esc(Plan.NAMES[np])}${(c.nextExtraExecs ?? c.extraExecs) ? ` + 임원 ${c.nextExtraExecs ?? c.extraExecs}명` : ''}(으)로 바뀌어요 (예약됨)</p>` : ''; })()}
         <div class="ac-foot"><span class="small muted">${s.active && s.plan !== 'trial' ? '늘리면 남은 날만큼 일할 결제, 줄이면 다음 결제일부터 적용돼요.' : '결제한 날부터 매달 같은 날 자동결제돼요.'}</span>
@@ -169,6 +170,13 @@ const Sec = {
       </div></div>`;
     back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) back.remove(); });
     document.body.appendChild(back);
+  },
+
+  /** 팀원 고르기 — 본사는 팀원 여러 명과 연결돼요. 고르면 그 팀원 일정 · 세일즈톡으로 바뀜 (2026-12-08 점검: 1명만 보이던 것) */
+  repPicker() {
+    const reps = Store.reps || [];
+    if (reps.length < 2) return Store.mode === 'demo' ? '데모 팀원 · 실제로는 팀원을 골라 봐요' : '담당 팀원';
+    return `<select class="rep-pick" data-rep aria-label="팀원 고르기">${reps.map(r => `<option value="${U.esc(r.id)}" ${r.id === Store.ceoId ? 'selected' : ''}>${U.esc(r.name || '팀원')}</option>`).join('')}</select>`;
   },
 
   // ───────── 계정 관리 (기사 · 비서 아이디 만들기, 비밀번호 재설정, 삭제) ─────────
@@ -240,12 +248,12 @@ const Sec = {
       <div><h1>영업사원 일정</h1><p>${U.esc(p.name || '영업사원')}님 일정 · 담당 ${U.esc(p.secretaryName || '팀장')}</p></div>
       <div class="head-actions">
         <button class="btn" data-brief>${Icon.svg('file', 16)} 브리핑 보내기</button>
-        <button class="btn" data-dispatch>${Icon.svg('car', 16)} 기사님께 배차 알림</button>
+        ${Store.profile().driverName ? `<button class="btn" data-dispatch>${Icon.svg('car', 16)} 기사님께 배차 알림</button>` : ''}
         <button class="btn" data-chat>${Icon.svg('chat', 16)} 세일즈톡${n ? `<span class="pill-count">${n}</span>` : ''}</button>
         <button class="btn primary" data-new>${Icon.svg('plus', 16)} 새 일정 등록</button>
       </div>`;
     el.querySelector('[data-brief]').addEventListener('click', () => this.openBrief());
-    el.querySelector('[data-dispatch]').addEventListener('click', () => this.openDispatch(this.view === 'day' ? this.cur : U.today()));
+    el.querySelector('[data-dispatch]')?.addEventListener('click', () => this.openDispatch(this.view === 'day' ? this.cur : U.today()));
     el.querySelector('[data-chat]').addEventListener('click', () => this.toggleChat(true));
     el.querySelector('[data-new]').addEventListener('click', () => this.openEditor({ date: this.view === 'day' ? this.cur : U.today() }));
   },
@@ -448,7 +456,7 @@ const Sec = {
       const go = s.mode !== 'none' && !s.masked;
       const from = p.driverCallAt || p.leaveAt;
       const late = warns.some(w => w.b.id === s.id);
-      const bars = (go ? `<i class="g-move ${late ? 'late' : ''}" style="left:${pos(from)}%;width:${pos(p.startAt) - pos(from)}%" title="기사 대기·이동 ${U.hm(from)}–${U.hm(p.arriveBy)}"></i>` : '') +
+      const bars = (go ? `<i class="g-move ${late ? 'late' : ''}" style="left:${pos(from)}%;width:${pos(p.startAt) - pos(from)}%" title="이동 ${U.hm(from)}–${U.hm(p.arriveBy)}"></i>` : '') +
         `<i class="g-main ${s.masked ? 'masked' : `cat-${s.category}`}" style="left:${pos(p.startAt)}%;width:${Math.max(.8, pos(p.endAt) - pos(p.startAt))}%" title="${U.esc(s.masked ? '바쁨' : s.title)}">${pos(p.endAt) - pos(p.startAt) >= 9 ? `<span>${s.masked ? '바쁨' : U.esc(s.title)}</span>` : ''}</i>`;
       const steps = go ? p.items.filter(it => it.kind !== 'end').map(it => `<li class="k-${it.kind}"><b class="num">${U.hm(it.at)}</b>${Icon.kind(it.kind, 14)}<span>${U.esc(it.title)}</span></li>`).join('') : '';
       return `<div class="g-row">
@@ -475,7 +483,7 @@ const Sec = {
           : `<button class="btn signal" data-shift="${w.b.id}" data-to="${fix.to}">${U.esc(w.b.title)} ${fix.to}${this.ro(fix.to)} 미루기</button>`) : ''}</div>`;
     }).join('');
     return `${warnHtml}<div class="gantt"><div class="g-row g-head"><div class="g-label"></div>${scale}</div>${rows}</div>
-      <p class="legend"><i class="g-move"></i> 기사 대기 · 이동 <i class="g-main cat-external"></i> 일정 ${this.cur === U.today() ? '<i class="g-now-key"></i> 지금' : ''}</p>`;
+      <p class="legend"><i class="g-move"></i> 이동 <i class="g-main cat-external"></i> 일정 ${this.cur === U.today() ? '<i class="g-now-key"></i> 지금' : ''}</p>`;
   },
 
   async shiftSchedule(id, to, clash) {
@@ -556,7 +564,7 @@ const Sec = {
     this.edit = target; this.dirty = false;
     const b = s.briefing || {}, t = s.trip || {};
     const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v.label}</option>`).join('');
-    const cats = Object.entries(Backtime.CATEGORIES).filter(([k]) => k !== 'personal');
+    const cats = Object.entries(Backtime.CATEGORIES).filter(([k]) => k !== 'personal' && (k !== 'golf' || s.category === 'golf'));
     const hasBrief = Object.values(b).some(Boolean);
     const back = document.createElement('div');
     back.className = 'modal-back';
@@ -579,7 +587,7 @@ const Sec = {
         <div class="full place-rec" id="placeRec"></div>
         <fieldset class="full move" id="moveBox"><legend>이동</legend>
           <label>출발지<input name="origin" value="${U.esc(s.origin || '')}" placeholder="앞 일정 장소 또는 본사" list="originList"></label>
-          <label>이동수단<select name="mode">${opt(Backtime.MODES, s.mode)}</select></label>
+          <label>이동수단<select name="mode">${opt(Object.fromEntries(Object.entries(Backtime.MODES).filter(([k]) => k !== 'driver' || s.mode === 'driver')), s.mode)}</select></label>
           <label class="mv"><span id="travelLbl">이동 시간 (분)</span><input name="travelMin" type="number" min="0" max="600" value="${Number(s.travelMin || 0)}"></label>
           <label class="mv">여유 (분)<input name="bufferMin" type="number" min="0" max="120" value="${Number(s.bufferMin ?? 10)}"></label>
           <p class="hint">이동 시간은 지금은 직접 넣어요. 같은 길을 3번 넘게 다녀오면, 실제로 걸린 시간을 배워서 여기 알려 드려요.</p>
@@ -591,7 +599,7 @@ const Sec = {
           <label>출발 시각<input name="departTime" type="time" value="${t.departTime || ''}"></label>
           <label>도착 시각<input name="arriveTime" type="time" value="${t.arriveTime || ''}"></label>
           <label>역까지 (분)<input name="accessMin" type="number" min="0" max="300" value="${Number(t.accessMin || 0)}"></label>
-          <label>역까지 수단<select name="accessMode">${opt({ driver: Backtime.MODES.driver, taxi: Backtime.MODES.taxi, car: Backtime.MODES.car }, t.accessMode || 'driver')}</select></label>
+          <label>역까지 수단<select name="accessMode">${opt({ car: Backtime.MODES.car, taxi: Backtime.MODES.taxi }, t.accessMode || 'car')}</select></label>
           <label>국제선<select name="intl"><option value="">아니오</option><option value="1" ${t.intl ? 'selected' : ''}>예</option></select></label>
         </fieldset>
         <details class="full brief" ${hasBrief ? 'open' : ''}><summary>미팅 브리핑 (선택) · 영업사원 앱에 일정 직전 표시</summary>
@@ -676,7 +684,7 @@ const Sec = {
       if (h >= 22) d = U.addDays(d, 1); else if (h > 10) start = `${U.pad(h)}:00`;
     }
     const end = U.hm(U.addMin(U.at(d, start), 60));
-    return { title: '', category: 'external', date: d, start, end, location: '', origin: this.originFor(d, start), mode: 'driver', travelMin: 30, bufferMin: 10, briefing: {}, trip: null, visibility: 'normal' };
+    return { title: '', category: 'external', date: d, start, end, location: '', origin: this.originFor(d, start), mode: 'car', travelMin: 30, bufferMin: 10, briefing: {}, trip: null, visibility: 'normal' };
   },
 
   fromForm(f) {
@@ -953,9 +961,9 @@ const Sec = {
     const msgs = Store.messages();
     this.seenMsgs = msgs.length; localStorage.setItem('CEOP_SEEN_SEC', String(msgs.length));
     const keep = d.querySelector('input')?.value || '';
-    d.innerHTML = `<div class="dr-head"><div><b>세일즈톡</b><small>${U.esc(Store.profile().name || '대표')}님과 대화</small></div>
+    d.innerHTML = `<div class="dr-head"><div><b>세일즈톡</b><small>${U.esc(Store.profile().name || '영업사원')}님과 대화</small></div>
         <button class="icon-btn" data-x aria-label="닫기">${Icon.svg('x', 18)}</button></div>
-      <div class="dr-msgs" id="drMsgs">${msgs.map(m => `<div class="m ${m.from === 'secretary' ? 'me' : 'them'} ${m.urgent ? 'urgent' : ''}">${m.urgent ? '<b>긴급</b> ' : ''}${U.esc(m.body)}${m.ref && m.from === 'ceo' && Store.get(m.ref) && !Store.get(m.ref).masked ? `<br><button class="ref" data-ref="${U.esc(m.ref)}">${Icon.svg('calendar', 13)} 일정 열기</button>` : ''}${this.draftFromMsg(m) ? `<br><button class="ref" data-draftmsg="${U.esc(m.id)}">${Icon.svg('sms', 13)} 상대방 문자 초안</button>` : ''}<small class="num">${m.from === 'ceo' ? '대표' : m.from === 'driver' ? U.esc(Store.profile().driverName || '기사') + '님' : '나'} · ${U.hm(new Date(m.at))}</small></div>`).join('') || '<p class="muted small">영업사원 요청이 여기에 표시돼요.</p>'}</div>
+      <div class="dr-msgs" id="drMsgs">${msgs.map(m => `<div class="m ${m.from === 'secretary' ? 'me' : 'them'} ${m.urgent ? 'urgent' : ''}">${m.urgent ? '<b>긴급</b> ' : ''}${U.esc(m.body)}${m.ref && m.from === 'ceo' && Store.get(m.ref) && !Store.get(m.ref).masked ? `<br><button class="ref" data-ref="${U.esc(m.ref)}">${Icon.svg('calendar', 13)} 일정 열기</button>` : ''}${this.draftFromMsg(m) ? `<br><button class="ref" data-draftmsg="${U.esc(m.id)}">${Icon.svg('sms', 13)} 상대방 문자 초안</button>` : ''}<small class="num">${m.from === 'ceo' ? U.esc(Store.profile().name || '영업사원') : m.from === 'driver' ? U.esc(Store.profile().driverName || '기사') + '님' : '나'} · ${U.hm(new Date(m.at))}</small></div>`).join('') || '<p class="muted small">영업사원 요청이 여기에 표시돼요.</p>'}</div>
       <form class="dr-send" id="drSend"><input name="body" placeholder="영업사원에게 보낼 메시지" autocomplete="off"><button class="btn primary" aria-label="보내기">${Icon.svg('send', 16)}</button></form>`;
     const box = d.querySelector('#drMsgs'); box.scrollTop = box.scrollHeight;
     const form = d.querySelector('#drSend');
