@@ -23,12 +23,14 @@ const HqStore = {
   // ---------- 서버 ----------
   async _loadLive() {
     const c = Store.client, me = Store.user.id, from = U.addDays(U.today(), -31), to = U.addDays(U.today(), 14);
-    const [pr, lk, fd, cu, ac] = await Promise.all([
+    const [pr, lk, fd, cu, ac, li] = await Promise.all([
       c.from('sp_profiles').select('id, name, role, phone, login_id').eq('company_id', Store.companyId),
       c.from('sp_links').select('ceo_id').eq('member_id', me).eq('role', 'secretary'),
       c.from('sp_schedule_feed').select('*').gte('date', from).lte('date', to),
       c.from('sp_customers').select('*'),
       c.from('sp_activities').select('*').order('created_at', { ascending: false }).limit(500),
+      // 팀 매물 (중고차 · 부동산 · 분양) — 표가 없거나 못 읽어도 나머지는 그대로
+      c.from('sp_listings').select('*').order('in_at', { ascending: false }).limit(1000).then(r => r, () => ({ data: [] })),
     ]);
     const err = [pr, lk, fd, cu, ac].find(r => r.error); if (err) throw new Error(err.error.message);
     const linked = new Set(lk.data.map(r => r.ceo_id));
@@ -42,6 +44,7 @@ const HqStore = {
       customers,
       activities: ac.data.map(a => Object.assign(SalesStore.actFromRow(a), { repId: a.rep_id })),
       schedules: fd.data.filter(r => !r.masked).map(r => Object.assign(Store._fromRow(r), { repId: r.ceo_id })),
+      listings: ((li && !li.error && li.data) || []).map(r => Object.assign(SalesStore.listFromRow(r), { repId: r.rep_id })),
     };
   },
 
@@ -105,7 +108,15 @@ const HqStore = {
       if (ri % 2 === 0) schedules.push({ id: `n${ri}`, repId: r.id, title: `${mine[mine.length - 1].name} ${word}`, category: 'external', date: tm, start: '10:00', end: '11:00', location: `${r.area} 일대`, mode: 'car', travelMin: 20, bufferMin: 10, visibility: 'normal', status: 'scheduled', ackAt: null, createdBy: 'secretary', briefing: { customerId: mine[mine.length - 1].id, who: mine[mine.length - 1].name, purpose: '본사 배정 루트' } });
     });
     activities.sort((a, b) => (a.date < b.date ? 1 : -1));
-    return { day: t, templateId: tid, reps, customers, activities, schedules };
+    // 매물 (매물 중개 업종): 예시 매물을 팀원에게 나눠 줌 · 고객 몇 명에게 '찾는 조건'
+    let listings = [];
+    if (Templates.listing(T) && typeof Samples !== 'undefined') {
+      const ex = Samples.build(T, t, new Date()).listings || [];
+      listings = ex.map((l, i) => Object.assign({ id: 'l' + i, templateId: tid, repId: reps[i % reps.length].id }, l));
+      const wants = Samples.build(T, t, new Date()).customers.map(c => c.fields).filter(f => f.want);
+      customers.forEach((c, i) => { const f = wants[i % Math.max(1, wants.length)]; if (f && i % 2 === 0) { c.fields.want = f.want; if (f.side) c.fields.side = f.side; } });
+    }
+    return { day: t, templateId: tid, reps, customers, activities, schedules, listings };
   },
 
   // ---------- 본사가 하는 일 ----------

@@ -21,15 +21,51 @@ const HqCare = {
     if (ty === 'personal') v.push(['care', '관리 일정 · 소개']);
     if (ty === 'route') v.push(['route', '방문 비중 (A·B·C)'], ['ar', '미수금']);
     if (ty === 'b2b') v.push(['pipe', '팀 수주 · 딜']);
+    if (Templates.listing(this.T())) v.splice(2, 0, ['listing', '팀 매물 · 짝 맞추기']);   // 중고차 · 부동산 · 분양 (2026-12-09)
     return v;
   },
   main(view) {
-    try { return ({ temp: () => this.temp(), team: () => this.team(), care: () => this.care(), route: () => this.route(), ar: () => this.ar(), pipe: () => this.pipe() })[view](); }
+    try { return ({ temp: () => this.temp(), team: () => this.team(), care: () => this.care(), route: () => this.route(), ar: () => this.ar(), pipe: () => this.pipe(), listing: () => this.listing() })[view](); }
     catch (e) { console.error(e); return `<p class="hq-err">화면을 그리지 못했어요: ${this.esc(e.message)}</p>`; }
   },
   head(title, sub) { return `<div class="hq-head"><div><div class="hq-muted">${this.esc(sub || '')}</div><h1>${this.esc(title)}</h1></div></div>`; },
   custBtn(c, extra) { return `<button class="hq-linkbtn" data-hqc="cust" data-id="${this.esc(c.id)}"><b>${this.esc(c.name)}</b>${extra ? ` <span class="hq-muted">${extra}</span>` : ''}</button>`; },
   chip(tp) { return `<em class="hq-temp ${tp.level}">${tp.label} ${tp.score}</em>`; },
+
+  // ───────── 팀 매물 · 짝 맞추기 (중고차 · 부동산 · 분양) ─────────
+  // 팀원 한 명의 매물이 다른 팀원 고객이 찾던 것일 수 있어요 → 팀 전체로 짝을 맞춰 보여 줌
+  listing() {
+    const t = this.T(), d = this.d(), e = this.esc, td = U.today(), cfg = Templates.listing(t);
+    const L = (d.listings || []).filter(l => !l.templateId || l.templateId === t.id || l.templateId === d.templateId);
+    const sm = Listing.summary(L, td, cfg.staleDays);
+    const repName = id => (d.reps.find(r => r.id === id) || {}).name || '—';
+    const open = L.filter(l => l.status !== 'sold');
+    const rows = open.map(l => ({ l, b: Listing.buyersFor(l, d.customers, t), age: Listing.age(l, td) }))
+      .sort((a, b) => (b.b.length - a.b.length) || (b.age - a.age));
+    const cross = rows.reduce((n, r) => n + r.b.filter(c => c.repId !== r.l.repId).length, 0);
+    const perRep = d.reps.map(r => { const mine = L.filter(l => l.repId === r.id); const s = Listing.summary(mine, td, cfg.staleDays); return { r, s }; });
+    const photo = l => { const p = ((l.fields || {}).__photos || [])[0]; return p ? `<img class="hq-lthumb" src="${e(p.u)}" alt="">` : ''; };
+    return `${this.head('팀 매물 · 짝 맞추기', `${cfg.noun} ${sm.open}${cfg.unit} 판매 중 · 팀원 고객과 짝 맞춤`)}
+      <div class="hq-kpis">
+        <div class="hq-kpi"><small>판매 중</small><b>${sm.open}</b><span class="hq-muted">계약 중 ${sm.hold}</span></div>
+        <div class="hq-kpi ${sm.stale ? 'warn' : ''}"><small>${cfg.staleDays}일 넘은 ${e(cfg.noun)}</small><b>${sm.stale}</b><span class="hq-muted">가격 다시 보기</span></div>
+        <div class="hq-kpi"><small>이번 달 판매</small><b>${sm.soldMonth}</b><span class="hq-muted">팀 전체</span></div>
+        <div class="hq-kpi"><small>다른 팀원 고객과 맞음</small><b>${cross}</b><span class="hq-muted">팀 안에서 이어 주기</span></div>
+      </div>
+      <section class="hq-card"><h2>${e(cfg.noun)}마다 찾던 고객 <span class="hq-muted">많은 순</span></h2>
+        <table class="hq-table"><thead><tr><th>${e(cfg.noun)}</th><th>담당</th><th>들어온 지</th><th>찾던 고객 (담당)</th></tr></thead><tbody>
+        ${rows.length ? rows.map(({ l, b, age }) => `<tr><td>${photo(l)}<b>${e(l.title)}</b><br><span class="hq-muted">${e(Listing.line(l).split(' · ').slice(1).join(' · '))}${l.status === 'hold' ? ' · 계약 중' : ''}</span></td>
+          <td>${e(repName(l.repId))}</td><td class="${age >= cfg.staleDays ? 'hq-bad' : ''}">${age}일</td>
+          <td>${b.length ? b.slice(0, 4).map(c => `${this.custBtn(c, '(' + e(repName(c.repId)) + (c.repId !== l.repId ? ' · 다른 팀원' : '') + ')')}`).join('<br>') + (b.length > 4 ? `<br><span class="hq-muted">외 ${b.length - 4}명</span>` : '') : '<span class="hq-muted">없음</span>'}</td></tr>`).join('')
+          : `<tr><td colspan="4" class="hq-muted">아직 팀원이 등록한 ${e(cfg.noun)}이 없어요</td></tr>`}
+        </tbody></table>
+        <p class="hq-muted">'다른 팀원' 표시는 매물 담당과 고객 담당이 달라요 — 두 사람을 이어 주면 팀 안에서 계약이 나요</p>
+      </section>
+      <section class="hq-card"><h2>팀원별</h2>
+        <table class="hq-table"><thead><tr><th>팀원</th><th>판매 중</th><th>${cfg.staleDays}일 넘음</th><th>이번 달 판매</th></tr></thead><tbody>
+        ${perRep.map(({ r, s }) => `<tr><td>${e(r.name)}</td><td>${s.open}</td><td class="${s.stale ? 'hq-bad' : ''}">${s.stale}</td><td>${s.soldMonth}</td></tr>`).join('')}
+        </tbody></table></section>`;
+  },
 
   // ───────── 고객 온도 (팀 전체) ─────────
   temp() {
