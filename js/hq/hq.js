@@ -117,6 +117,7 @@ const Hq = {
             <a href="#" data-hq="route">방문 루트 보내기</a>
             ${this.feat('signup') ? '<a href="#" data-hq="invite">팀원 초대 (회사 코드)</a>' : ''}
             <a href="secretary.html">세일즈톡 · 팀원 일정</a>
+            <a href="#" data-hq="export">${this.noun()} 엑셀로 내보내기</a>
             <a href="#" data-hq="withdraw">회원 탈퇴</a>
           </nav>
           <p class="hq-tpl">${esc(Templates.group(t).name)} · <b>${esc(t.name)}</b><br>성과 단계 '${esc(Templates.winStage(t))}' · <a href="#" data-hq="changeind">업종 바꾸기</a></p>
@@ -166,6 +167,15 @@ const Hq = {
   // ---------- 창 ----------
   modal(html) { this.close(); const b = document.createElement('div'); b.className = 'hq-mback'; b.innerHTML = `<div class="hq-modal" role="dialog" aria-modal="true">${html}</div>`; document.body.appendChild(b); return b; },
   close() { document.querySelectorAll('.hq-mback').forEach(x => x.remove()); },
+  /** 본사가 보는 고객 전부를 엑셀(CSV)로 — 담당 칸을 맨 앞에, 업종이 섞여 있으면 업종 칸도 (2026-12-10) */
+  exportAll() {
+    const d = HqStore.data, t = this.tpl(), list = d.customers.filter(c => !(c.fields && c.fields.__sample));
+    if (!list.length) return U.toast(`내보낼 ${this.noun()}이 없어요`);
+    const mixed = list.some(c => c.templateId !== d.templateId);
+    const extra = [{ label: '담당', get: c => this.repName(c.repId) }].concat(mixed ? [{ label: '업종', get: c => (Templates.has(c.templateId) ? Templates.get(c.templateId).name : '') }] : []);
+    ImportParse.download(ImportParse.fileName(`회사_${HqStore.pickedLabel() || t.name}`, U.today()), ImportParse.toCsv(t, list, { acts: d.activities, extra }))
+      .then(r => { if (r === 'download') U.toast(`${list.length}${Templates.type(t).id === 'personal' ? '명' : '곳'}을 엑셀 파일(CSV)로 내려받았어요${mixed ? ' · 다른 업종 고객의 업종 칸은 빠져요' : ''}`); });
+  },
   repOptions(sel) { return HqStore.data.reps.map(r => `<option value="${U.esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${U.esc(r.name)}</option>`).join(''); },
 
   openAssign() {
@@ -257,6 +267,7 @@ const Hq = {
     e.preventDefault();
     const k = el.dataset.hq;
     if (k === 'assign') this.openAssign();
+    else if (k === 'export') { e.preventDefault(); this.exportAll(); }
     else if (k === 'route') this.openRoute();
     else if (k === 'invite') this.openInvite();
     else if (k === 'changeind') { this.picking = true; this.render(); }

@@ -144,7 +144,7 @@ const Sec = {
 
   openBilling() {
     if (Plan.isFree()) return this.openFreeInfo();
-    // 2026-12-10: 기본 · 본사 기능은 무료, 유료는 AI 비서 하나(1명당 월 4,900원 · 부가세 포함 · 영업사원 각자 결제 · 명함 읽기 300장 · AI 문자 초안). 팀 요금은 아직 없음
+    // 2026-12-10: 기본 · 본사 기능은 무료, 유료는 AI 비서 하나(1명당 월 4,900원 · 부가세 포함 · 영업사원 각자 결제 · 명함 읽기 100장 · AI 문자 초안). 팀 요금은 아직 없음
     const s = Plan.state(), P = Plan.PRICES;
     const hist = Store.payments().filter(p => p.status === 'DONE');
     const back = document.createElement('div');
