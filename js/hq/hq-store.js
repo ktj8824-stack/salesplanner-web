@@ -24,7 +24,7 @@ const HqStore = {
   async _loadLive() {
     const c = Store.client, me = Store.user.id, from = U.addDays(U.today(), -31), to = U.addDays(U.today(), 14);
     const [pr, lk, fd, cu, ac, li] = await Promise.all([
-      c.from('sp_profiles').select('id, name, role, phone, login_id').eq('company_id', Store.companyId),
+      c.from('sp_profiles').select('id, name, role, phone, login_id, tpl:settings->>templateId').eq('company_id', Store.companyId),   // 팀원 업종만 (설정 전체는 안 가져옴)
       c.from('sp_links').select('ceo_id').eq('member_id', me).eq('role', 'secretary'),
       c.from('sp_schedule_feed').select('*').gte('date', from).lte('date', to),
       c.from('sp_customers').select('*'),
@@ -40,7 +40,7 @@ const HqStore = {
     const templateId = this.pickedTemplate() || Object.keys(tally).filter(id => Templates.has(id)).sort((a, b) => tally[b] - tally[a])[0] || null;
     return {
       templateId,
-      reps: pr.data.filter(p => p.role === 'ceo').map(p => ({ id: p.id, name: p.name || p.login_id, phone: p.phone || '', linked: linked.has(p.id) })),
+      reps: pr.data.filter(p => p.role === 'ceo').map(p => ({ id: p.id, name: p.name || p.login_id, phone: p.phone || '', linked: linked.has(p.id), templateId: Templates.has(p.tpl) ? p.tpl : null })),
       customers,
       activities: ac.data.map(a => Object.assign(SalesStore.actFromRow(a), { repId: a.rep_id })),
       schedules: fd.data.filter(r => !r.masked).map(r => Object.assign(Store._fromRow(r), { repId: r.ceo_id })),
@@ -120,10 +120,13 @@ const HqStore = {
   },
 
   // ---------- 본사가 하는 일 ----------
-  /** 회사 고객을 팀원에게 배정 */
+  /** 팀원이 쓰는 업종 (모르면 회사 업종). 배정한 고객이 팀원 앱에서 보이려면 팀원 업종으로 넣어야 해요 (2026-12-10) */
+  repTemplate(repId) { const r = (this.data.reps || []).find(x => x.id === repId); return (r && r.templateId) || this.data.templateId; },
+  /** 회사 고객을 팀원에게 배정 — 단계가 팀원 업종에 없으면 맞춰 바꿈 */
   async assignCustomer({ repId, name, phone, stage }) {
-    const d = this.data, today = U.today();
-    const c = { id: this.newId(), repId, templateId: d.templateId, name, phone: phone || '', stage, stageAt: today, lastActivityAt: today, fields: {}, birthday: null, owner: 'company', source: 'hq', nextContact: { date: U.addDays(today, 1), task: '본사 배정 고객 · 첫 연락' } };
+    const d = this.data, today = U.today(), tid = this.repTemplate(repId), to = Templates.get(tid);
+    if (!to.stages.includes(stage)) stage = Templates.mapStage(Templates.get(d.templateId), to, stage);
+    const c = { id: this.newId(), repId, templateId: tid, name, phone: phone || '', stage, stageAt: today, lastActivityAt: today, fields: {}, birthday: null, owner: 'company', source: 'hq', nextContact: { date: U.addDays(today, 1), task: '본사 배정 고객 · 첫 연락' } };
     if (this.live()) {
       const row = Object.assign(SalesStore.toRow(c), { rep_id: repId, company_id: Store.companyId, owner: 'company', source: 'hq' });
       const { error } = await Store.client.from('sp_customers').insert(row);

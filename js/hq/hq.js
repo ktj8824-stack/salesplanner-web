@@ -62,14 +62,16 @@ const Hq = {
     if (nx) return { dot: 'move', text: `다음 ${nx.start} · ${nx.title}` };
     return list.length ? { dot: 'done', text: '오늘 방문 끝' } : { dot: 'none', text: '오늘 방문 없음' };
   },
+  /** 고객마다 그 고객의 업종으로 (팀원마다 업종이 다를 수 있음) */
+  tplOf(c) { return c && c.templateId !== HqStore.data.templateId && Templates.has(c.templateId) ? Templates.get(c.templateId) : this.tpl(); },
   monthWins(repId) {
-    const win = Templates.winStage(this.tpl()), m = U.today().slice(0, 7);
-    return HqStore.data.activities.filter(a => a.kind === 'stage' && a.body.to === win && String(a.date).slice(0, 7) === m && (!repId || a.repId === repId)).length;
+    const m = U.today().slice(0, 7), byId = new Map(HqStore.data.customers.map(c => [c.id, c]));
+    return HqStore.data.activities.filter(a => a.kind === 'stage' && String(a.date).slice(0, 7) === m && (!repId || a.repId === repId)
+      && a.body.to === Templates.winStage(this.tplOf(byId.get(a.customerId)))).length;
   },
   pendingRoutes(repId) { return HqStore.data.schedules.filter(s => s.createdBy === 'secretary' && !s.ackAt && s.date >= U.today() && s.status !== 'cancelled' && (!repId || s.repId === repId)); },
   overdue() {
-    const t = this.tpl();
-    return HqStore.data.customers.flatMap(c => Templates.followups(t, c, U.today()).filter(f => f.overdue).map(f => Object.assign(f, { name: c.name, repId: c.repId })))
+    return HqStore.data.customers.flatMap(c => Templates.followups(this.tplOf(c), c, U.today()).filter(f => f.overdue).map(f => Object.assign(f, { name: c.name, repId: c.repId })))
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));   // 오래 밀린 것부터
   },
   view: 'today',
@@ -96,7 +98,10 @@ const Hq = {
     const reps = d.reps;
     const todayAll = reps.flatMap(r => this.todayOf(r.id)), done = this.doneOf(todayAll);
     const od = this.overdue(), pend = this.pendingRoutes();
-    const counts = t.stages.map(s => d.customers.filter(c => c.stage === s).length), maxC = Math.max(1, ...counts);
+    // 진행 단계는 회사 업종 고객만 셈 (다른 업종 고객은 단계 이름이 달라 따로 알려 줌)
+    const same = d.customers.filter(c => c.templateId === d.templateId), otherN = d.customers.length - same.length;
+    const counts = t.stages.map(s => same.filter(c => c.stage === s).length), maxC = Math.max(1, ...counts);
+    const repTag = r => r.templateId && r.templateId !== d.templateId ? ` <em class="hq-tag">업종 · ${esc(Templates.get(r.templateId).name)}</em>` : '';
     const actLine = a => esc(this.actText(a));
     const longDate = (() => { const x = this.now(); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${U.WEEK[x.getDay()]}요일 · ${U.hm(x)} 기준`; })();
     document.getElementById('root').innerHTML = `
@@ -133,14 +138,15 @@ const Hq = {
               <div class="hq-scroll"><table class="hq-table">
                 <thead><tr><th>팀원</th><th>지금</th><th>오늘 방문</th><th>이번 달 성과</th><th>확인 대기</th></tr></thead>
                 <tbody>${reps.map(r => { const w = this.where(r.id), td = this.todayOf(r.id), p = this.pendingRoutes(r.id).length;
-                  return `<tr><td><b>${esc(r.name)}</b>${r.area ? `<span class="hq-muted"> · ${esc(r.area)}</span>` : ''}${HqStore.live() && !r.linked ? ' <em class="hq-tag">연결 안 됨</em>' : ''}</td>
+                  return `<tr><td><b>${esc(r.name)}</b>${r.area ? `<span class="hq-muted"> · ${esc(r.area)}</span>` : ''}${HqStore.live() && !r.linked ? ' <em class="hq-tag">연결 안 됨</em>' : ''}${repTag(r)}</td>
                     <td><span class="hq-dot ${w.dot}"></span>${esc(w.text)}</td><td class="num">${this.doneOf(td).length} / ${td.length}</td>
                     <td class="num">${this.monthWins(r.id)}</td><td class="num">${p ? `<em class="hq-tag warn">${p}</em>` : '—'}</td></tr>`; }).join('') || '<tr><td colspan="5" class="hq-muted">같은 회사 영업사원이 아직 없어요</td></tr>'}</tbody>
               </table></div>
             </section>
             <section class="hq-card">
-              <h2>진행 단계 전체 <span class="hq-muted">${this.noun()} ${d.customers.length}${Templates.type(t).id === 'personal' ? '명' : '곳'}</span></h2>
+              <h2>진행 단계 전체 <span class="hq-muted">${this.noun()} ${same.length}${Templates.type(t).id === 'personal' ? '명' : '곳'}</span></h2>
               ${t.stages.map((s, i) => `<div class="hq-bar"><span>${esc(s)}</span><i><u style="width:${Math.round(counts[i] / maxC * 100)}%"></u></i><b>${counts[i]}</b></div>`).join('')}
+              ${otherN ? `<p class="hq-muted">다른 업종 ${this.noun()} ${otherN}${Templates.type(t).id === 'personal' ? '명' : '곳'}은 단계 이름이 달라 여기서 뺐어요 (팀원이 다른 업종을 쓰는 중)</p>` : ''}
             </section>
           </div>
           <div class="hq-cols">
@@ -170,7 +176,16 @@ const Hq = {
       <label>${this.noun()} 이름<input name="name" required maxlength="40"></label>
       <label>연락처<input name="phone" inputmode="tel" maxlength="20"></label>
       <label>시작 단계<select name="stage">${t.stages.map(s => `<option>${U.esc(s)}</option>`).join('')}</select></label>
+      <p class="hq-muted" data-reptpl hidden></p>
       <div class="hq-foot"><button type="button" class="hq-btn" data-hq="close">취소</button><button class="hq-btn hq-dark">배정</button></div></form>`);
+    // 팀원이 다른 업종을 쓰면 그 업종 단계로 (그래야 팀원 앱에서 보여요)
+    const fm = m.querySelector('form'), note = m.querySelector('[data-reptpl]');
+    const syncRep = () => {
+      const rt = Templates.get(HqStore.repTemplate(fm.rep.value)), cur = fm.stage.value;
+      fm.stage.innerHTML = rt.stages.map(s => `<option ${s === cur ? 'selected' : ''}>${U.esc(s)}</option>`).join('');
+      note.hidden = rt.id === t.id; note.textContent = `이 팀원은 '${rt.name}' 업종을 써서 그 단계로 배정해요`;
+    };
+    fm.rep.addEventListener('change', syncRep); syncRep();
     m.querySelector('form').onsubmit = async e => {
       e.preventDefault(); const f = e.target;
       try { await HqStore.assignCustomer({ repId: f.rep.value, name: f.name.value.trim(), phone: f.phone.value.trim(), stage: f.stage.value }); this.close(); this.render(); U.toast(`${this.repName(f.rep.value)}님에게 배정했어요`); }
