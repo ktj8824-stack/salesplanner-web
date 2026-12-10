@@ -144,7 +144,7 @@ const Sec = {
 
   openBilling() {
     if (Plan.isFree()) return this.openFreeInfo();
-    // 2026-12-10: 기본 · 본사 기능은 무료, 유료는 AI 비서 하나(1명당 월 9,900원 · 부가세 포함 · 영업사원 각자 결제). 팀 요금은 아직 없음
+    // 2026-12-10: 기본 · 본사 기능은 무료, 유료는 AI 비서 하나(1명당 월 4,900원 · 부가세 포함 · 영업사원 각자 결제 · 명함 읽기 300장 · AI 문자 초안). 팀 요금은 아직 없음
     const s = Plan.state(), P = Plan.PRICES;
     const hist = Store.payments().filter(p => p.status === 'DONE');
     const back = document.createElement('div');
@@ -158,7 +158,7 @@ const Sec = {
           <span><small>AI 비서</small><b>${s.ai ? '사용 중' : '쓰지 않음'}</b></span></div>
         <div class="bill-plans">
           <div class="bill-plan${s.ai ? '' : ' on'}"><b>무료</b><span class="pr">0원</span>
-            <ul><li>일정 · 고객 카드 · 다시 연락 알림 · 길안내</li><li>도구 22개 (내 도구에서 켜고 끄기)</li><li>본사 상황판 · 고객 배정 · 세일즈톡</li></ul></div>
+            <ul><li>일정 · 고객 카드 · 다시 연락 알림 · 길안내</li><li>도구 22개 (내 도구에서 켜고 끄기)</li><li>말 한마디 일정 정리 · 아침 브리핑 · 명함 읽기 한 달 ${P.freeCards}장</li><li>본사 상황판 · 고객 배정 · 세일즈톡</li></ul></div>
           <div class="bill-plan${s.ai ? ' on' : ''}"><b>AI 비서</b><span class="pr">${Plan.won(P.aiAddon)}<small> / 월 · 1명당 · 부가세 포함</small></span>
             <ul>${Plan.FEATURES.ai.map(f => `<li>${U.esc(f)}</li>`).join('')}</ul></div>
         </div>
