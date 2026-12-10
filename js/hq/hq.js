@@ -174,7 +174,8 @@ const Hq = {
     const mixed = list.some(c => c.templateId !== d.templateId);
     const extra = [{ label: '담당', get: c => this.repName(c.repId) }].concat(mixed ? [{ label: '업종', get: c => (Templates.has(c.templateId) ? Templates.get(c.templateId).name : '') }] : []);
     ImportParse.download(ImportParse.fileName(`회사_${HqStore.pickedLabel() || t.name}`, U.today()), ImportParse.toCsv(t, list, { acts: d.activities, extra }))
-      .then(r => { if (r === 'download') U.toast(`${list.length}${Templates.type(t).id === 'personal' ? '명' : '곳'}을 엑셀 파일(CSV)로 내려받았어요${mixed ? ' · 다른 업종 고객의 업종 칸은 빠져요' : ''}`); });
+      .then(r => { if (r === 'download') U.toast(`${list.length}${Templates.type(t).id === 'personal' ? '명' : '곳'}을 엑셀 파일(CSV)로 내려받았어요${mixed ? ' · 다른 업종 고객의 업종 칸은 빠져요' : ''}`); })
+      .catch(e => U.toast('내보내지 못했어요: ' + (e && e.message || e)));
   },
   repOptions(sel) { return HqStore.data.reps.map(r => `<option value="${U.esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${U.esc(r.name)}</option>`).join(''); },
 
