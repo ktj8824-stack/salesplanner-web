@@ -122,3 +122,4 @@ body.hq { margin: 0; background: #f4f5f8; color: var(--ink); }
 .wf-badge { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 6px; background: #b8913a; color: #fff; font-weight: 700; margin-left: 4px; }
 .wf-said { font-size: 12.5px; color: #7a5a1c; min-height: 16px; margin: 2px 0 0; }
 .wf-stage input:disabled, .wf-line input:disabled { background: #f6f6f6; color: #888; }
+.hq-words .wf-stages { display: flex; flex-direction: column; gap: 10px; }
