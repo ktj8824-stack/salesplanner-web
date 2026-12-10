@@ -16,6 +16,7 @@ const HqStore = {
 
   async load() {
     this.error = null;
+    if (!this.live()) Templates.setEdits(this._demoCoEdit());   // 데모: 우리 회사 용어는 이 기기에
     try { this.data = this.live() ? await this._loadLive() : this._loadDemo(); }
     catch (e) { this.error = e.message || String(e); this.data = this.data || { templateId: this.pickedTemplate(), reps: [], customers: [], activities: [], schedules: [] }; }
   },
@@ -23,7 +24,7 @@ const HqStore = {
   // ---------- 서버 ----------
   async _loadLive() {
     const c = Store.client, me = Store.user.id, from = U.addDays(U.today(), -31), to = U.addDays(U.today(), 14);
-    const [pr, lk, fd, cu, ac, li] = await Promise.all([
+    const [pr, lk, fd, cu, ac, li, tp] = await Promise.all([
       c.from('sp_profiles').select('id, name, role, phone, login_id, tpl:settings->>templateId').eq('company_id', Store.companyId),   // 팀원 업종만 (설정 전체는 안 가져옴)
       c.from('sp_links').select('ceo_id').eq('member_id', me).eq('role', 'secretary'),
       c.from('sp_schedule_feed').select('*').gte('date', from).lte('date', to),
@@ -31,8 +32,13 @@ const HqStore = {
       c.from('sp_activities').select('*').order('created_at', { ascending: false }).limit(500),
       // 팀 매물 (중고차 · 부동산 · 분양) — 표가 없거나 못 읽어도 나머지는 그대로
       c.from('sp_listings').select('*').order('in_at', { ascending: false }).limit(1000).then(r => r, () => ({ data: [] })),
+      // 우리 회사 용어 (업종마다 한 줄 · 본사만 고침)
+      c.from('sp_templates').select('id, base, body').eq('company_id', Store.companyId).is('owner_id', null).then(r => r, () => ({ data: [] })),
     ]);
     const err = [pr, lk, fd, cu, ac].find(r => r.error); if (err) throw new Error(err.error.message);
+    const coEdit = {}, coRows = {};
+    ((tp && !tp.error && tp.data) || []).forEach(r => { if (r.body && Templates.has(r.base)) { coEdit[r.base] = r.body; coRows[r.base] = r.id; } });
+    Templates.setEdits(coEdit);   // 고객 단계 이름을 회사 용어로 보이게 (서버에는 원래 이름)
     const linked = new Set(lk.data.map(r => r.ceo_id));
     const customers = cu.data.map(r => Object.assign(SalesStore.fromRow(r), { repId: r.rep_id }));
     const tally = {}; customers.forEach(x => { tally[x.templateId] = (tally[x.templateId] || 0) + 1; });
@@ -42,7 +48,8 @@ const HqStore = {
       templateId,
       reps: pr.data.filter(p => p.role === 'ceo').map(p => ({ id: p.id, name: p.name || p.login_id, phone: p.phone || '', linked: linked.has(p.id), templateId: Templates.has(p.tpl) ? p.tpl : null })),
       customers,
-      activities: ac.data.map(a => Object.assign(SalesStore.actFromRow(a), { repId: a.rep_id })),
+      activities: SalesStore.mapActs(ac.data.map(a => Object.assign(SalesStore.actFromRow(a), { repId: a.rep_id })), customers, 'show'),
+      coEdit, coRows,
       schedules: fd.data.filter(r => !r.masked).map(r => Object.assign(Store._fromRow(r), { repId: r.ceo_id })),
       listings: ((li && !li.error && li.data) || []).map(r => Object.assign(SalesStore.listFromRow(r), { repId: r.rep_id })),
     };
@@ -66,10 +73,56 @@ const HqStore = {
   _loadDemo() {
     const want = this.pickedTemplate();
     if (!want) return { day: U.today(), templateId: null, reps: [], customers: [], activities: [], schedules: [] };   // 업종부터 고르기
-    try { const d = JSON.parse(localStorage.getItem(this.KEY)); if (d && d.day === U.today() && d.templateId === want) return d; } catch { /* */ }
+    try {
+      const d = JSON.parse(localStorage.getItem(this.KEY));
+      if (d && d.day === U.today() && d.templateId === want) {   // 원래 단계 이름으로 저장돼 있어 회사 용어로 바꿔 보여 줌
+        d.customers.forEach(c => { c.stage = Templates.fromCanon(c.templateId, c.stage); });
+        d.activities = SalesStore.mapActs(d.activities || [], d.customers, 'show');
+        return d;
+      }
+    } catch { /* */ }
     const d = this._demo(want); this._save(d); return d;
   },
-  _save(d) { if (!this.live()) { try { localStorage.setItem(this.KEY, JSON.stringify(d || this.data)); } catch { /* */ } } },
+  // ---------- 우리 회사 용어 (2026-12-10) ----------
+  CO_KEY: 'sp_hq_tplEdit',   // 데모: 영업사원 데모 앱과 같은 기기 저장소를 같이 씀 (본사가 바꾸면 앱도 바뀜)
+  _demoCoEdit() { try { const v = JSON.parse(localStorage.getItem(this.CO_KEY)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } },
+  /** 이 업종의 회사 용어 저장 (edit = Templates.cleanEdit 결과 · null = 처음 이름으로). 팀원 앱은 다음에 열 때부터 이 이름으로 보여요 */
+  async setCompanyEdit(id, edit) {
+    const d = this.data, all = Object.assign({}, this.live() ? (d.coEdit || {}) : this._demoCoEdit());
+    if (this.live()) {
+      const c = Store.client, rowId = (d.coRows || {})[id];
+      if (rowId && edit) { const { error } = await c.from('sp_templates').update({ body: edit, updated_at: new Date().toISOString() }).eq('id', rowId); if (error) throw new Error('저장하지 못했어요: ' + error.message); }
+      else if (!edit) {   // 처음 이름으로: 이 업종 회사 용어 줄을 모두 지움 (두 사람이 동시에 만들어 두 줄이 됐어도)
+        const { error } = await c.from('sp_templates').delete().eq('company_id', Store.companyId).eq('base', id).is('owner_id', null);
+        if (error) throw new Error('저장하지 못했어요: ' + error.message); if (d.coRows) delete d.coRows[id];
+      }
+      else if (edit) {
+        const { data, error } = await c.from('sp_templates').insert({ company_id: Store.companyId, base: id, body: edit }).select('id').single();
+        if (error) throw new Error('저장하지 못했어요: ' + error.message);
+        d.coRows = Object.assign({}, d.coRows, { [id]: data.id });
+      }
+    }
+    // 화면에 있는 고객 · 활동: 원래 이름으로 돌렸다가 새 이름으로
+    d.customers.forEach(c => { c.stage = Templates.toCanon(c.templateId, c.stage); });
+    d.activities = SalesStore.mapActs(d.activities, d.customers, 'save');
+    if (edit) all[id] = edit; else delete all[id];
+    Templates.setEdits(all);
+    d.customers.forEach(c => { c.stage = Templates.fromCanon(c.templateId, c.stage); });
+    d.activities = SalesStore.mapActs(d.activities, d.customers, 'show');
+    d.coEdit = all;
+    if (!this.live()) { try { localStorage.setItem(this.CO_KEY, JSON.stringify(all)); } catch { /* */ } }
+    this._save();
+  },
+
+  /** 데모: 이 기기에 원래 단계 이름으로 저장 (회사 용어를 또 바꿔도 안 꼬이게) */
+  _save(d) {
+    if (this.live()) return;
+    const x = d || this.data;
+    try {
+      const copy = Object.assign({}, x, { customers: x.customers.map(c => Object.assign({}, c, { stage: Templates.toCanon(c.templateId, c.stage) })), activities: SalesStore.mapActs(x.activities || [], x.customers, 'save') });
+      localStorage.setItem(this.KEY, JSON.stringify(copy));
+    } catch { /* */ }
+  },
   _demo(tid) {
     const t = U.today(), tm = U.addDays(t, 1), T = Templates.get(tid), type = Templates.type(T).id;
     const names = [['박지훈', '성동·광진'], ['이서연', '강남'], ['김도윤', '송파'], ['정하린', '마포'], ['최민준', '영등포']];

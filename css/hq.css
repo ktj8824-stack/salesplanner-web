@@ -105,3 +105,9 @@ body.hq { margin: 0; background: #f4f5f8; color: var(--ink); }
 .hq-picksearch { width: 100%; max-width: 520px; box-sizing: border-box; font-size: 16px; padding: 12px 14px; margin: 14px 0 4px; border: 1.5px solid #e3e0d8; border-radius: 12px; }
 .hq-picksearch:focus { outline: none; border-color: #b8913a; }
 .hq-pick [hidden] { display: none !important; }   /* .hq-ind 의 display:flex 가 hidden 을 이기지 않게 */
+
+/* 우리 회사 용어 (2026-12-10) */
+.hq-words label small { font-weight: 400; }
+.hq-words h3 { margin: 12px 0 0; }
+.hq-werr { color: #8a1f12; min-height: 18px; margin: 0; }
+.hq-words .hq-wl { display: flex; justify-content: space-between; gap: 8px; }
