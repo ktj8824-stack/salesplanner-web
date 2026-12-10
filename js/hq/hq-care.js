@@ -126,7 +126,8 @@ const HqCare = {
     const td = U.today(), t = this.T(), d = this.d();
     const sum = k => rows.reduce((n, x) => n + x.w[k], 0);
     const win = Templates.winStage(t);
-    const wins = d.activities.filter(a => a.kind === 'stage' && a.body && a.body.to === win && a.date >= Care.weekStart(td)).length;
+    const byId = new Map(d.customers.map(c => [c.id, c]));   // 고객마다 그 고객 업종의 성사 단계로 셈
+    const wins = d.activities.filter(a => a.kind === 'stage' && a.body && a.date >= Care.weekStart(td) && a.body.to === Templates.winStage(Hq.tplOf(byId.get(a.customerId)))).length;
     const L = [`[팀 주간 보고 · ${this.md(Care.weekStart(td))}~${this.md(td)}]`,
       `■ 연락한 ${Hq.noun()} ${sum('contacts')}곳 (지난주 ${sum('last')}) · 통화 ${sum('calls')} · 메시지 ${sum('msgs')} · 방문 ${sum('visits')}`,
       `■ '${win}' 도달 ${wins}건 · 놓친 약속 ${sum('missed')}건`];
@@ -209,7 +210,7 @@ const HqCare = {
   // ───────── 고객 한 장 (본사에서 보기) ─────────
   custModal(id) {
     const d = this.d(), c = d.customers.find(x => x.id === id); if (!c) return;
-    const t = this.T(), td = U.today(), e = this.esc, ty = this.ty(), f = c.fields || {};
+    const t = Hq.tplOf(c), td = U.today(), e = this.esc, ty = this.ty(), f = c.fields || {};   // 그 고객의 업종 (팀원마다 다를 수 있음)
     const tp = Care.temp(t, c, d.activities, td), mem = Care.memos(c, d.activities, 4);
     const fu = Templates.followups(t, c, td).filter(x => Care._d.diff(x.date, td) <= 60).slice(0, 4);
     const acts = d.activities.filter(a => a.customerId === c.id).slice(0, 8);
