@@ -102,3 +102,6 @@ body.hq { margin: 0; background: #f4f5f8; color: var(--ink); }
 .hq-kpi.warn b { color: #B4321F; }
 .hq-bad { color: #B4321F; font-weight: 700; }
 .hq-lthumb { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; float: left; margin-right: 10px; }
+.hq-picksearch { width: 100%; max-width: 520px; box-sizing: border-box; font-size: 16px; padding: 12px 14px; margin: 14px 0 4px; border: 1.5px solid #e3e0d8; border-radius: 12px; }
+.hq-picksearch:focus { outline: none; border-color: #b8913a; }
+.hq-pick [hidden] { display: none !important; }   /* .hq-ind 의 display:flex 가 hidden 을 이기지 않게 */

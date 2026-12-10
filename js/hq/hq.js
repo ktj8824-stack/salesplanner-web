@@ -25,7 +25,7 @@ const Hq = {
   feat(k) { return !!(window.CEOP_CONFIG && CEOP_CONFIG.FEATURES && CEOP_CONFIG.FEATURES[k]); },
   noun() { return Templates.type(this.tpl()).noun; },
 
-  /** 회사 업종 고르기 (처음 · 바꾸기). 영업 방식 3가지로 묶어서 */
+  /** 회사 업종 고르기 (처음 · 바꾸기). 묶음 5개 + 찾기칸 */
   renderPick() {
     const esc = U.esc, TY = Templates.GROUPS;   // 2026-12-08 묶음 5개
     document.getElementById('root').innerHTML = `
@@ -33,11 +33,23 @@ const Hq = {
         <small class="hq-muted">SALES PLANNER · 본사</small>
         <h1>우리 회사는 어떤 영업을 하나요?</h1>
         <p class="hq-muted">고르면 상황판 숫자 · 진행 단계 · 팀원 앱 메뉴가 그 영업에 맞게 짜여요. 나중에 바꿀 수 있어요.</p>
-        ${Object.values(TY).map(ty => `<section class="hq-card"><h2>${esc(ty.name)} <span class="hq-muted">${esc(ty.desc)}</span></h2>
+        <input type="search" class="hq-picksearch" data-hqq placeholder="업종 찾기 — 예: 정수기, 아파트, 약국, 식당 납품" autocomplete="off">
+        <p class="hq-muted" data-hqnone hidden>딱 맞는 업종이 없어요. 아래 '그 밖의 …'에서 가까운 영업 방식을 골라 이름을 적어 주세요.</p>
+        ${Object.values(TY).map(ty => `<section class="hq-card" data-grp><h2>${esc(ty.name)} <span class="hq-muted">${esc(ty.desc)}</span></h2>
           <div class="hq-indgrid">${Templates.listGroup(ty.id).map(x => `<button class="hq-ind ${x.rep ? 'rep' : ''}" data-hq="pick" data-id="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.stages.join(' → '))}</small></button>`).join('')}
           <button class="hq-ind" data-hq="pickcustom" data-type="${Templates.has('gen-' + ty.id) ? ty.id : ty.engine}"><b>그 밖의 ${esc(ty.name)}</b><small>업종 이름을 직접 적어요</small></button></div></section>`).join('')}
         ${HqStore.data && HqStore.data.templateId ? '<button class="hq-btn" data-hq="cancelpick">바꾸지 않고 돌아가기</button>' : ''}
       </div>`;
+    // 찾기 (2026-12-10): 맞는 업종만 남기고, 하나도 없으면 '그 밖의 …' 단추만
+    const inp = document.querySelector('[data-hqq]');
+    inp.addEventListener('input', () => {
+      const q = inp.value.trim(), hit = new Set(Templates.search(q).map(t => t.id));
+      document.querySelectorAll('.hq-pick [data-hq="pick"]').forEach(b => { b.hidden = !!q && !hit.has(b.dataset.id); });
+      document.querySelectorAll('.hq-pick [data-hq="pickcustom"]').forEach(b => { b.hidden = !!q && hit.size > 0; });
+      document.querySelectorAll('.hq-pick [data-grp]').forEach(g => { g.hidden = !!q && !g.querySelector('button:not([hidden])'); });
+      document.querySelector('[data-hqnone]').hidden = !q || hit.size > 0;
+    });
+    inp.focus();
   },
   now() { return new Date(); },
   todayOf(repId) { return HqStore.data.schedules.filter(s => s.repId === repId && s.date === U.today() && s.status !== 'cancelled' && s.category === 'external').sort((a, b) => a.start.localeCompare(b.start)); },
@@ -236,7 +248,7 @@ const Hq = {
     else if (k === 'cancelpick') { this.picking = false; this.render(); }
     else if (k === 'pick' || k === 'pickcustom') {
       let label = null;
-      if (k === 'pickcustom') { label = (prompt('업종 이름을 적어 주세요 (예: 사무용품 납품)') || '').trim(); if (!label) return; }
+      if (k === 'pickcustom') { const q = document.querySelector('[data-hqq]'); label = (prompt('업종 이름을 적어 주세요 (예: 사무용품 납품)', q ? q.value.trim().slice(0, 20) : '') || '').trim(); if (!label) return; }
       const id = k === 'pick' ? el.dataset.id : 'gen-' + el.dataset.type;
       HqStore.setTemplate(id, label); this.picking = false;
       HqStore.load().then(() => { this.render(); U.toast(`'${this.tpl().name}' 업종으로 바꿨어요`); });
