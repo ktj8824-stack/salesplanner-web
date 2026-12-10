@@ -191,7 +191,7 @@ const Hq = {
     // 팀원이 다른 업종을 쓰면 그 업종 단계로 (그래야 팀원 앱에서 보여요)
     const fm = m.querySelector('form'), note = m.querySelector('[data-reptpl]');
     const syncRep = () => {
-      const rt = Templates.get(HqStore.repTemplate(fm.rep.value)), cur = fm.stage.value;
+      const rid = HqStore.repTemplate(fm.rep.value), rt = Templates.has(rid) ? Templates.get(rid) : t, cur = fm.stage.value;
       fm.stage.innerHTML = rt.stages.map(s => `<option ${s === cur ? 'selected' : ''}>${U.esc(s)}</option>`).join('');
       note.hidden = rt.id === t.id; note.textContent = `이 팀원은 '${rt.name}' 업종을 써서 그 단계로 배정해요`;
     };

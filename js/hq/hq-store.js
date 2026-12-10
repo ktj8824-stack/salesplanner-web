@@ -124,8 +124,10 @@ const HqStore = {
   repTemplate(repId) { const r = (this.data.reps || []).find(x => x.id === repId); return (r && r.templateId) || this.data.templateId; },
   /** 회사 고객을 팀원에게 배정 — 단계가 팀원 업종에 없으면 맞춰 바꿈 */
   async assignCustomer({ repId, name, phone, stage }) {
-    const d = this.data, today = U.today(), tid = this.repTemplate(repId), to = Templates.get(tid);
-    if (!to.stages.includes(stage)) stage = Templates.mapStage(Templates.get(d.templateId), to, stage);
+    const d = this.data, today = U.today(), tid = this.repTemplate(repId);
+    if (!Templates.has(tid)) throw new Error('회사 업종을 먼저 골라 주세요.');
+    const to = Templates.get(tid);
+    if (!to.stages.includes(stage)) stage = Templates.has(d.templateId) ? Templates.mapStage(Templates.get(d.templateId), to, stage) : to.stages[0];
     const c = { id: this.newId(), repId, templateId: tid, name, phone: phone || '', stage, stageAt: today, lastActivityAt: today, fields: {}, birthday: null, owner: 'company', source: 'hq', nextContact: { date: U.addDays(today, 1), task: '본사 배정 고객 · 첫 연락' } };
     if (this.live()) {
       const row = Object.assign(SalesStore.toRow(c), { rep_id: repId, company_id: Store.companyId, owner: 'company', source: 'hq' });
