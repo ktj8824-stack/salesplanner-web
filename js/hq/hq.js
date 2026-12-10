@@ -181,10 +181,10 @@ const Hq = {
   /** 우리 회사 용어 (2026-12-10): 회사 업종의 단계 · 칸 · 부르는 말을 회사 말로. 팀원 앱에도 그대로 (팀원은 못 바꿈)
    *  서버에는 원래 단계 이름으로 저장해서, 이름을 바꿔도 고객 기록은 그대로예요 */
   openWords() {
-    const d = HqStore.data, id = d && d.templateId, esc = U.esc, o = { lock: false, row: 'hq-wrow' };
+    const d = HqStore.data, id = d && d.templateId, esc = U.esc, o = { lock: false, row: 'hq-wrow', noun: this.noun(), unit: Templates.type(this.tpl()).id === 'personal' ? '명' : '곳', count: k => (d.customers || []).filter(c => c.templateId === id && Templates.toCanon(id, c.stage) === k).length };
     if (!id || !Templates.has(id)) return U.toast('회사 업종을 먼저 골라 주세요');
     const m = this.modal(`<h2>우리 회사 용어</h2>
-      <p class="hq-muted">'${esc(Templates.original(id).name)}' 업종을 우리 회사에서 쓰는 말과 순서로 바꿔요. 팀원 앱에도 그대로 보이고, 팀원은 바꿀 수 없어요. 비워 두면 기본 이름을 써요. 바꿔도 저장된 고객 · 기록은 그대로예요.</p>
+      <p class="hq-muted">'${esc(Templates.original(id).name)}' 업종을 우리 회사에서 쓰는 말 · 순서 · 단계로 바꿔요. 팀원 앱에도 그대로 보이고, 팀원은 바꿀 수 없어요. 비워 두면 기본 이름을 써요. 바꿔도 저장된 고객 · 기록은 그대로예요.</p>
       <form class="hq-words">
         ${WordsForm.html(id, o)}
         <p class="hq-muted hq-werr" aria-live="polite"></p>
