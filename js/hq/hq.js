@@ -181,38 +181,24 @@ const Hq = {
   /** 우리 회사 용어 (2026-12-10): 회사 업종의 단계 · 칸 · 부르는 말을 회사 말로. 팀원 앱에도 그대로 (팀원은 못 바꿈)
    *  서버에는 원래 단계 이름으로 저장해서, 이름을 바꿔도 고객 기록은 그대로예요 */
   openWords() {
-    const d = HqStore.data, id = d && d.templateId, esc = U.esc;
+    const d = HqStore.data, id = d && d.templateId, esc = U.esc, o = { lock: false, row: 'hq-wrow' };
     if (!id || !Templates.has(id)) return U.toast('회사 업종을 먼저 골라 주세요');
-    const o = Templates.original(id), cur = Templates.edit(id) || {}, ow = o.words || {}, cw = cur.words || {}, cs = cur.stages || {}, cf = cur.fields || {};
-    const fields = (o.fields || []).filter(f => !String(f.key).startsWith('__'));
-    const row = (label, def, attr, v, max) => `<label><span class="hq-wl">${esc(label)} <small class="hq-muted">기본: ${esc(def)}</small></span><input ${attr} maxlength="${max}" value="${esc(v || '')}" placeholder="${esc(def)}"></label>`;
-    const noun0 = Templates.type(id).noun;
     const m = this.modal(`<h2>우리 회사 용어</h2>
-      <p class="hq-muted">'${esc(o.name)}' 업종을 우리 회사에서 쓰는 말로 바꿔요. 팀원 앱에도 이 이름으로 보이고, 팀원은 바꿀 수 없어요. 비워 두면 기본 이름을 써요. 바꿔도 저장된 고객 · 기록은 그대로예요.</p>
+      <p class="hq-muted">'${esc(Templates.original(id).name)}' 업종을 우리 회사에서 쓰는 말과 순서로 바꿔요. 팀원 앱에도 그대로 보이고, 팀원은 바꿀 수 없어요. 비워 두면 기본 이름을 써요. 바꿔도 저장된 고객 · 기록은 그대로예요.</p>
       <form class="hq-words">
-        <h3>부르는 말</h3>
-        ${row('목록 이름', noun0, 'data-w="noun"', cw.noun, 10)}
-        ${row('부를 때', ow.customer || '고객님', 'data-w="customer"', cw.customer, 10)}
-        ${row('만나는 일', ow.visit || '방문', 'data-w="visit"', cw.visit, 10)}
-        <h3>진행 단계 <small class="hq-muted">순서는 그대로</small></h3>
-        ${o.stages.map((st, i) => row(`${i + 1}단계`, st, `data-si="${i}"`, cs[st], 20)).join('')}
-        ${fields.length ? `<h3>기록 칸</h3>${fields.map(f => row(f.label, f.label, `data-fk="${esc(f.key)}"`, cf[f.key], 20)).join('')}` : ''}
+        ${WordsForm.html(id, o)}
         <p class="hq-muted hq-werr" aria-live="polite"></p>
         <div class="hq-foot">${Templates.edit(id) ? '<button type="button" class="hq-btn" data-wreset>처음 이름으로</button>' : ''}<button type="button" class="hq-btn" data-hq="close">닫기</button><button class="hq-btn hq-dark">저장</button></div>
       </form>`);
-    const f = m.querySelector('form'), err = m.querySelector('.hq-werr');
+    const f = m.querySelector('form'), err = m.querySelector('.hq-werr'), wf = WordsForm.bind(f, id, o);
     const save = async edit => {
-      try { await HqStore.setCompanyEdit(id, edit); this.close(); this.render(); U.toast(edit ? '우리 회사 용어로 바꿨어요 · 팀원 앱은 다시 열 때부터 보여요' : '처음 이름으로 돌렸어요'); }
+      try { await HqStore.setCompanyEdit(id, edit); this.close(); this.render(); U.toast(edit ? '우리 회사 용어로 바꿨어요 · 팀원 앱은 다시 열 때부터 보여요' : '처음 이름 · 순서로 돌렸어요'); }
       catch (e2) { err.textContent = e2.message || String(e2); }
     };
-    const rs = m.querySelector('[data-wreset]'); if (rs) rs.onclick = () => { if (confirm('회사 용어를 모두 지우고 처음 이름으로 돌릴까요?')) save(null); };
+    const rs = m.querySelector('[data-wreset]'); if (rs) rs.onclick = () => { if (confirm('회사 용어 · 순서를 모두 지우고 처음대로 돌릴까요?')) save(null); };
     f.onsubmit = e => {
       e.preventDefault();
-      const raw = { stages: {}, fields: {}, words: {} };
-      f.querySelectorAll('[data-si]').forEach(x => { raw.stages[o.stages[+x.dataset.si]] = x.value; });
-      f.querySelectorAll('[data-fk]').forEach(x => { raw.fields[x.dataset.fk] = x.value; });
-      f.querySelectorAll('[data-w]').forEach(x => { raw.words[x.dataset.w] = x.value; });
-      let edit; try { edit = Templates.cleanEdit(id, raw); } catch (e2) { err.textContent = e2.message; return; }
+      let edit; try { edit = Templates.cleanEdit(id, wf.collect()); } catch (e2) { err.textContent = e2.message; return; }
       save(edit);
     };
   },
