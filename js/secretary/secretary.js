@@ -136,36 +136,38 @@ const Sec = {
     lock.hidden = s.active;
     if (!s.active) { lock.innerHTML = Plan.lockHtml(); Plan.bindLock(lock); }
     const bar = document.getElementById('planbar');
-    const soon = s.active && s.plan !== 'free' && ((s.plan === 'trial' && s.daysLeft <= 3) || (s.plan !== 'trial' && s.daysLeft <= 5));
-    bar.innerHTML = soon ? `<div class="plan-bar">${Icon.svg('bell', 18)}<span>${s.plan === 'trial' ? `무료 체험이 <b>${s.daysLeft}일</b> 남았어요.` : `이용 기간이 <b>${s.daysLeft}일</b> 남았어요 (${Plan.untilText(s.until)}까지).`} 끊기지 않게 미리 결제해 주세요.</span>
+    // 기본 기능은 무료라 끝나도 잠기지 않음 → AI 비서 기간이 얼마 안 남았을 때만 알림
+    const soon = s.until && ((s.plan === 'trial' && s.daysLeft <= 3) || (s.plan === 'ai' && s.daysLeft <= 5));
+    bar.innerHTML = soon ? `<div class="plan-bar">${Icon.svg('bell', 18)}<span>${s.plan === 'trial' ? `무료 체험(AI 비서 포함)이 <b>${s.daysLeft}일</b> 남았어요.` : `AI 비서 기간이 <b>${s.daysLeft}일</b> 남았어요 (${Plan.untilText(s.until)}까지).`} 끝나도 기본 기능은 무료로 계속 써요.</span>
       <a class="btn sm primary" href="${U.esc(Plan.payUrl())}">결제하기</a></div>` : '';
   },
 
   openBilling() {
     if (Plan.isFree()) return this.openFreeInfo();
+    // 2026-12-10: 기본 · 본사 기능은 무료, 유료는 AI 비서 하나(1명당 월 9,900원 · 부가세 포함 · 영업사원 각자 결제). 팀 요금은 아직 없음
     const s = Plan.state(), P = Plan.PRICES;
     const hist = Store.payments().filter(p => p.status === 'DONE');
     const back = document.createElement('div');
     back.className = 'modal-back';
-    back.innerHTML = `<div class="modal accounts billing" role="dialog" aria-label="구독 · 결제">
-      <div class="ed-head"><div><h3>구독 · 결제</h3><p class="muted small">매달 자동결제 · 언제든 해지 · 이용 중 늘리면 일할, 줄이면 다음 결제일부터</p></div>
+    back.innerHTML = `<div class="modal accounts billing" role="dialog" aria-label="요금 · 결제">
+      <div class="ed-head"><div><h3>요금 · 결제</h3><p class="muted small">기본 기능 · 본사 기능은 무료 · 유료는 AI 비서 하나</p></div>
         <button class="icon-btn" data-close aria-label="닫기">${Icon.svg('x', 18)}</button></div>
       <div class="ac-body">
-        <div class="bill-now r-${s.plan}"><span><small>지금 요금제</small><b>${Plan.NAMES[s.plan]}</b></span>
-          <span><small>${s.plan === 'expired' ? '상태' : s.plan === 'trial' ? '무료 체험' : '다음 결제일'}</small><b>${s.until ? (s.plan === 'trial' ? `${Plan.untilText(s.until)}까지 · ${s.daysLeft}일 남음` : `${Plan.md(s.until)} · 매달 ${Plan.won(Plan.charge(s.plan, s.extraExecs).total)}`) : '결제가 필요해요'}</b></span>
-          <span><small>AI 비서</small><b>${s.ai ? '사용 중' : '쓸 수 없음'}</b></span></div>
+        <div class="bill-now r-${s.plan}"><span><small>지금</small><b>${U.esc(Plan.NAMES[s.plan] || '')}</b></span>
+          <span><small>${s.until ? '기간' : '상태'}</small><b>${s.until ? `${Plan.untilText(s.until)}까지 · ${s.daysLeft}일 남음` : '기본 기능 무료'}</b></span>
+          <span><small>AI 비서</small><b>${s.ai ? '사용 중' : '쓰지 않음'}</b></span></div>
         <div class="bill-plans">
-          ${['basic', 'premium'].map(k => `<div class="bill-plan${s.plan === k ? ' on' : ''}"><b>${Plan.NAMES[k]}</b><span class="pr">${Plan.won(P[k])}<small> / 월 · VAT 별도</small></span>
-            <ul>${Plan.FEATURES[k].map(f => `<li>${U.esc(f)}</li>`).join('')}</ul></div>`).join('')}
+          <div class="bill-plan${s.ai ? '' : ' on'}"><b>무료</b><span class="pr">0원</span>
+            <ul><li>일정 · 고객 카드 · 다시 연락 알림 · 길안내</li><li>도구 22개 (내 도구에서 켜고 끄기)</li><li>본사 상황판 · 고객 배정 · 세일즈톡</li></ul></div>
+          <div class="bill-plan${s.ai ? ' on' : ''}"><b>AI 비서</b><span class="pr">${Plan.won(P.aiAddon)}<small> / 월 · 1명당 · 부가세 포함</small></span>
+            <ul>${Plan.FEATURES.ai.map(f => `<li>${U.esc(f)}</li>`).join('')}</ul></div>
         </div>
-        <p class="muted small" style="margin:0">가격은 VAT 별도 (결제 시 부가세 10% 추가) · 추가 영업사원 1명당 월 ${Plan.won(P.perExec)} · 팀장 계정은 무료${s.extraExecs ? ` · 지금 추가 영업사원 ${s.extraExecs}명` : ''}</p>
-        ${(() => { const c = Store.company() || {}; const np = c.nextPlan || (c.nextExtraExecs != null ? c.plan : null);
-          return s.active && s.plan !== 'trial' && np ? `<p class="small" style="margin:0; background:var(--brass-soft); border-radius:10px; padding:8px 12px;">${Plan.md(s.until)}부터 ${U.esc(Plan.NAMES[np])}${(c.nextExtraExecs ?? c.extraExecs) ? ` + 임원 ${c.nextExtraExecs ?? c.extraExecs}명` : ''}(으)로 바뀌어요 (예약됨)</p>` : ''; })()}
-        <div class="ac-foot"><span class="small muted">${s.active && s.plan !== 'trial' ? '늘리면 남은 날만큼 일할 결제, 줄이면 다음 결제일부터 적용돼요.' : '결제한 날부터 매달 같은 날 자동결제돼요.'}</span>
-          <a class="btn primary" href="${U.esc(Plan.payUrl())}">${s.plan === 'trial' || s.plan === 'expired' ? '결제하기' : '요금제 · 임원 바꾸기'}</a></div>
+        <p class="muted small" style="margin:0">AI 비서는 영업사원이 각자 앱에서 결제해요. 팀 요금은 아직 없어요 (정해지면 알려 드려요).</p>
+        <div class="ac-foot"><span class="small muted">결제 1번에 1개월 · 남은 기간이 있으면 그 뒤로 이어져요.</span>
+          <a class="btn primary" href="${U.esc(Plan.payUrl())}">${s.plan === 'ai' ? '내 AI 비서 연장' : '내 AI 비서 결제'}</a></div>
         <div><b class="small">결제 내역</b>
           ${hist.length ? `<ul class="ac-list bill-hist">${hist.map(h => `<li><span class="ac-role">${h.mode === 'live' ? '결제' : h.mode === 'demo' ? '데모' : '테스트'}</span>
-            <span class="ac-who"><b>${Plan.NAMES[h.plan]}${h.extraExecs ? ` + 임원 ${h.extraExecs}명` : ''} · ${Plan.won(h.amount)}</b><small>${Plan.untilText(h.approvedAt)} 결제${h.kind === 'prorate' ? ' (일할)' : ''} · ${U.esc(h.method || '')} · ${U.esc(h.orderId || '')}</small></span><span></span></li>`).join('')}</ul>`
+            <span class="ac-who"><b>${U.esc(Plan.NAMES[h.plan === 'premium' ? 'team' : h.plan] || h.plan || '')} · ${Plan.won(h.amount)}</b><small>${Plan.untilText(h.approvedAt)} 결제 · ${U.esc(h.method || '')} · ${U.esc(h.orderId || '')}</small></span><span></span></li>`).join('')}</ul>`
             : '<p class="muted small" style="margin:6px 0 0">아직 결제 내역이 없어요.</p>'}</div>
       </div></div>`;
     back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) back.remove(); });
