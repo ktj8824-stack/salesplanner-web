@@ -16,16 +16,17 @@ const HqCare = {
 
   /** 왼쪽 메뉴 (업종에 따라 달라짐) */
   views() {
-    const v = [['today', '오늘 현황'], ['temp', '고객 온도'], ['team', '팀원 효율']];
+    const v = [['today', '오늘 현황'], ['cal', '팀 달력'], ['temp', '고객 온도'], ['team', '팀원 효율']];
     const ty = this.ty();
     if (ty === 'personal') v.push(['care', '관리 일정 · 소개']);
     if (ty === 'route') v.push(['route', '방문 비중 (A·B·C)'], ['ar', '미수금']);
     if (ty === 'b2b') v.push(['pipe', '팀 수주 · 딜']);
-    if (Templates.listing(this.T())) v.splice(2, 0, ['listing', '팀 매물 · 짝 맞추기']);   // 중고차 · 부동산 · 분양 (2026-12-09)
+    if (Templates.listing(this.T())) v.splice(3, 0, ['listing', '팀 매물 · 짝 맞추기']);   // 중고차 · 부동산 · 분양 (2026-12-09)
+    v.push(['docs', '서류함 · 검색'], ['quote', '견적서 만들기']);   // 2026-12-16 컴퓨터 · 드라이브 파일 연동
     return v;
   },
   main(view) {
-    try { return ({ temp: () => this.temp(), team: () => this.team(), care: () => this.care(), route: () => this.route(), ar: () => this.ar(), pipe: () => this.pipe(), listing: () => this.listing() })[view](); }
+    try { return ({ temp: () => this.temp(), team: () => this.team(), care: () => this.care(), route: () => this.route(), ar: () => this.ar(), pipe: () => this.pipe(), listing: () => this.listing(), cal: () => HqCal.view(), docs: () => DocsUI.view(), quote: () => QuoteUI.view() })[view](); }
     catch (e) { console.error(e); return `<p class="hq-err">화면을 그리지 못했어요: ${this.esc(e.message)}</p>`; }
   },
   head(title, sub) { return `<div class="hq-head"><div><div class="hq-muted">${this.esc(sub || '')}</div><h1>${this.esc(title)}</h1></div></div>`; },

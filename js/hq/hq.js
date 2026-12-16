@@ -16,7 +16,8 @@ const Hq = {
     document.getElementById('root').innerHTML = '<p class="hq-muted" style="padding:40px;text-align:center">팀 현황을 불러오는 중…</p>';
     await HqStore.load();
     this.render();
-    setInterval(() => this.render(), 60000);
+    setInterval(() => { if (!['docs', 'quote'].includes(this.view) && !document.querySelector('.hq-mback')) this.render(); }, 60000);   // 입력 중인 화면은 다시 그리지 않음
+    if (typeof Docs !== 'undefined') Docs.init();   // 서류함: 연결된 폴더를 본사 웹이 열려 있는 동안 계속 확인
     document.addEventListener('click', e => this.onClick(e));
   },
 
@@ -229,7 +230,7 @@ const Hq = {
     };
   },
 
-  openRoute() {
+  openRoute(day) {
     const d = HqStore.data; if (!d.reps.length) return U.toast('루트를 보낼 영업사원이 아직 없어요');
     let rep = d.reps[0].id;
     // 2026-12-08 점검: 고객을 골라도 장소가 빈칸(카드엔 주소가 있음) → 고른 고객 주소를 장소에 자동으로 (고치면 그대로 둠)
@@ -239,7 +240,7 @@ const Hq = {
       <select name="cust" aria-label="고객">${mine.map(c => `<option value="${U.esc(c.id)}" ${sel && c.id === sel.id ? 'selected' : ''}>${U.esc(c.name)} · ${U.esc(c.stage)}</option>`).join('')}</select>
       <input name="loc" placeholder="장소 (고객 주소가 없으면 적어 주세요)" aria-label="장소" maxlength="80" value="${U.esc(sel ? addrOf(sel.id).slice(0, 80) : '')}" data-auto="1"><input name="tm" type="number" min="0" max="300" value="20" aria-label="이동 분"></div>`; };
     const m = this.modal(`<h2>방문 루트 보내기</h2><p class="hq-muted">보내면 영업사원 앱 홈에 '확인 대기'로 가고, 출발 알람이 자동으로 잡혀요.</p>
-      <form><div class="hq-two"><label>영업사원<select name="rep">${this.repOptions(rep)}</select></label><label>날짜<input name="date" type="date" required value="${U.addDays(U.today(), 1)}"></label></div>
+      <form><div class="hq-two"><label>영업사원<select name="rep">${this.repOptions(rep)}</select></label><label>날짜<input name="date" type="date" required value="${day && day >= U.today() ? day : U.addDays(U.today(), 1)}"></label></div>
       <div class="hq-stops-head"><span>시간</span><span>${this.noun()}</span><span>장소</span><span>이동(분)</span></div>
       <div class="hq-stops">${row(0)}${row(1)}${row(2)}</div>
       <button type="button" class="hq-btn" data-addstop>+ 한 곳 더</button>
@@ -287,6 +288,8 @@ const Hq = {
   onClick(e) {
     const v = e.target.closest('[data-hqview]');
     if (v) { e.preventDefault(); this.view = v.dataset.hqview; this.render(); window.scrollTo(0, 0); return; }
+    const hc = e.target.closest('[data-hcal]');
+    if (hc) { e.preventDefault(); HqCal.click(hc); return; }
     const c = e.target.closest('[data-hqc]');
     if (c) { e.preventDefault(); HqCare.click(c); return; }
     const el = e.target.closest('[data-hq]'); if (!el) { if (e.target.classList.contains('hq-mback')) this.close(); return; }

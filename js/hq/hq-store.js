@@ -7,7 +7,7 @@
 /** 데모 고객 주소 (방문 루트 보내기에 장소가 자동으로 들어가는지 보이게) */
 const HQ_DEMO_ADDR = ['서울 성동구 성수이로 88', '서울 강남구 테헤란로 152', '서울 송파구 올림픽로 300', '서울 마포구 양화로 45', '서울 영등포구 국제금융로 10', '서울 광진구 능동로 120', '서울 중구 세종대로 110', '경기 성남시 분당구 판교역로 235'];
 const HqStore = {
-  KEY: 'sp_demo_hq_v2',
+  KEY: 'sp_demo_hq_v3',
   data: null,
   error: null,
 
@@ -23,7 +23,8 @@ const HqStore = {
 
   // ---------- 서버 ----------
   async _loadLive() {
-    const c = Store.client, me = Store.user.id, from = U.addDays(U.today(), -31), to = U.addDays(U.today(), 14);
+    const c = Store.client, me = Store.user.id, from = U.addDays(U.today(), -45), to = U.addDays(U.today(), 45);
+    this.range = { from, to };
     const [pr, lk, fd, cu, ac, li, tp] = await Promise.all([
       c.from('sp_profiles').select('id, name, role, phone, login_id, tpl:settings->>templateId').eq('company_id', Store.companyId),   // 팀원 업종만 (설정 전체는 안 가져옴)
       c.from('sp_links').select('ceo_id').eq('member_id', me).eq('role', 'secretary'),
@@ -53,6 +54,21 @@ const HqStore = {
       schedules: fd.data.filter(r => !r.masked).map(r => Object.assign(Store._fromRow(r), { repId: r.ceo_id })),
       listings: ((li && !li.error && li.data) || []).map(r => Object.assign(SalesStore.listFromRow(r), { repId: r.rep_id })),
     };
+  },
+
+  /** 팀 달력: 보려는 달이 아직 안 불러온 기간이면 그 기간 일정을 더 가져와 합침 (2026-12-16) */
+  range: null,
+  async ensureRange(from, to) {
+    if (!this.live()) return false;
+    const r = this.range || { from: U.today(), to: U.today() };
+    if (from >= r.from && to <= r.to) return false;
+    const f = from < r.from ? from : r.from, t = to > r.to ? to : r.to;
+    const { data, error } = await Store.client.from('sp_schedule_feed').select('*').gte('date', f).lte('date', t);
+    if (error) throw new Error(error.message);
+    const have = new Set(this.data.schedules.map(s => s.id));
+    data.filter(x => !x.masked && !have.has(x.id)).forEach(x => this.data.schedules.push(Object.assign(Store._fromRow(x), { repId: x.ceo_id })));
+    this.range = { from: f, to: t };
+    return true;
   },
 
   /** 본사가 고른 회사 업종 (이 브라우저 · 데모는 앱에서 고른 업종도 이어받음) */
@@ -160,6 +176,21 @@ const HqStore = {
       mine.slice(0, 2 + (ri % 3)).forEach((c, k) => schedules.push({ id: `s${ri}${k}`, repId: r.id, title: `${c.name} ${word}`, category: 'external', date: t, start: slot[k], end: slot[k].replace(/^(\d\d)/, h => String(Number(h) + 1).padStart(2, '0')), location: `${r.area} 일대`, mode: 'car', travelMin: 20, bufferMin: 10, visibility: 'normal', status: 'scheduled', ackAt: t, createdBy: 'ceo', briefing: { customerId: c.id, who: c.name } }));
       if (ri % 2 === 0) schedules.push({ id: `n${ri}`, repId: r.id, title: `${mine[mine.length - 1].name} ${word}`, category: 'external', date: tm, start: '10:00', end: '11:00', location: `${r.area} 일대`, mode: 'car', travelMin: 20, bufferMin: 10, visibility: 'normal', status: 'scheduled', ackAt: null, createdBy: 'secretary', briefing: { customerId: mine[mine.length - 1].id, who: mine[mine.length - 1].name, purpose: '본사 배정 루트' } });
     });
+    // 팀 달력용: 앞뒤 4주 평일 방문 일정 (지난 건 끝남 · 하나씩은 기록 없음)
+    const SL = ['09:30', '10:30', '11:30', '14:00', '15:00', '16:30'];
+    for (let k = -24; k <= 24; k++) {
+      const day = U.addDays(t, k), dw = new Date(day + 'T12:00:00').getDay();
+      if (!k || k === 1 || dw === 0 || dw === 6) continue;
+      reps.forEach((r, ri) => {
+        const mine = customers.filter(c => c.repId === r.id), n = 1 + ((ri + k + 30) % 3 === 0 ? 1 : 0) + (ri === 1 && k % 2 ? 1 : 0);
+        for (let j = 0; j < n; j++) {
+          const c = mine[(k + 30 + j * 3 + ri) % mine.length], st = SL[(ri + j * 2 + (k + 30)) % SL.length];
+          schedules.push({ id: `m${ri}_${k + 30}_${j}`, repId: r.id, title: `${c.name} ${word}`, category: 'external', date: day, start: st, end: st.replace(/^(\d\d)/, h => String(Number(h) + 1).padStart(2, '0')),
+            location: c.address || `${r.area} 일대`, mode: 'car', travelMin: 20, bufferMin: 10, visibility: 'normal', status: k < 0 ? 'done' : 'scheduled', ackAt: t, createdBy: (k + ri) % 9 === 0 ? 'secretary' : 'ceo', briefing: { customerId: c.id, who: c.name } });
+          if (k < 0 && (k + ri + j) % 6 !== 0) activities.push({ id: `mv${ri}_${k + 30}_${j}`, customerId: c.id, repId: r.id, kind: type === 'route' ? 'visit' : 'memo', date: day, by: 'user', body: type === 'route' ? { tags: ['만남'] } : { text: '방문 상담 · 다음에 다시 보기로' } });   // 지난 방문 대부분은 기록 남김 (몇 건만 '기록 없음')
+        }
+      });
+    }
     activities.sort((a, b) => (a.date < b.date ? 1 : -1));
     // 매물 (매물 중개 업종): 예시 매물을 팀원에게 나눠 줌 · 고객 몇 명에게 '찾는 조건'
     let listings = [];
