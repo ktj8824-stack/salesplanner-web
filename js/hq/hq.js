@@ -81,7 +81,7 @@ const Hq = {
     const RES = { good: '좋음', hold: '고민 중', later: '다시 연락', noans: '안 받음', no: '거절' }, b = a.body || {};
     if (b.message) return `메시지 보냄 — ${String(b.message.text || '').slice(0, 40)}`;
     if (b.meeting) return `미팅 — ${String(b.meeting.text || '').slice(0, 50)}`;
-    if (b.paid) return `입금 ${b.paid}만 원`;
+    if (b.paid) return `입금 ${Care.wonText(b.paid)}${HqStore.data.activities.some(x => x.body && x.body.payUndo === a.id) ? ' (취소함)' : ''}`;
     if (a.kind === 'stage') return `${b.from || '처음'} → ${b.to}`;
     if (a.kind === 'call') return `통화 ${b.minutes || ''}분${b.result ? ' · ' + (RES[b.result] || '') : ''}${b.text ? ' — ' + b.text : ''}`;
     if (a.kind === 'visit' && b.order) return `주문 ${b.order.items || ''}${b.order.credit ? ' · 외상' : ''}`;

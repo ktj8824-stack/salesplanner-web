@@ -184,7 +184,7 @@ const HqCare = {
         <div class="hq-kpi"><span>위험 신호</span><b>${r.list.filter(x => x.risk.length).length}곳</b><small>주문 급감 · 약속 미룸 · 오래됨</small></div></div>
       <section class="hq-card">${bar}</section>
       <section class="hq-card"><h2>거래처별</h2><div class="hq-scroll"><table class="hq-table"><thead><tr><th>거래처</th><th>담당</th><th>받을 돈</th><th>가장 오래된</th><th>위험 신호</th></tr></thead><tbody>
-        ${r.list.map(x => `<tr><td>${this.custBtn(x.c, x.c.fields && x.c.fields.__creditStop ? '<em class="hq-tag warn">외상 멈춤</em>' : '')}</td><td>${e(this.rep(x.c.repId))}</td><td class="num">${this.man(x.total)}만</td><td class="num">${x.days}일</td><td>${x.risk.length ? `<span class="hq-err">${e(x.risk.join(' · '))}</span>` : '—'}</td></tr>`).join('')}
+        ${r.list.map(x => `<tr><td>${this.custBtn(x.c, x.c.fields && x.c.fields.__creditStop ? '<em class="hq-tag warn">외상 멈춤</em>' : '')}</td><td>${e(this.rep(x.c.repId))}</td><td class="num">${Care.wonText(x.total)}</td><td class="num">${x.days}일</td><td>${x.risk.length ? `<span class="hq-err">${e(x.risk.join(' · '))}</span>` : '—'}</td></tr>`).join('')}
       </tbody></table></div></section>`;
   },
 
@@ -218,7 +218,7 @@ const HqCare = {
     const facts = t.fields.map(x => [x.label, f[x.key]]).filter(([, v]) => v !== undefined && v !== null && v !== '');
     let extra = '';
     if (ty === 'personal') { const cs = Care.careSteps(t, c, d.activities, td); if (cs.length) extra = `<h3>계약 후 관리</h3>${cs.map(s => `<div class="hq-act"><b>${this.md(s.date)}</b><span>${e(s.label)}</span><em class="${s.state === 'done' ? '' : 'auto'}">${s.state === 'done' ? '연락함' : s.state === 'due' ? '연락할 때' : '예정'}</em></div>`).join('')}`; }
-    if (ty === 'route') { const ar = Care.arOpen(c); extra = `<h3>등급 ${e(Care.grade(c))}급 · 받을 돈 ${this.man(ar.reduce((n, x) => n + x.a, 0))}만 원</h3>${ar.map(x => `<div class="hq-act"><b>${this.md(x.d)}</b><span>${this.man(x.a)}만 원 · ${Care._d.diff(td, x.d)}일째</span></div>`).join('')}`; }
+    if (ty === 'route') { const ar = Care.arOpen(c); extra = `<h3>등급 ${e(Care.grade(c))}급 · 받을 돈 ${Care.wonText(ar.reduce((n, x) => n + x.a, 0))}</h3>${ar.map(x => `<div class="hq-act"><b>${this.md(x.d)}</b><span>${Care.wonText(x.a)} · ${Care._d.diff(td, x.d)}일째</span></div>`).join('')}`; }
     if (ty === 'b2b') { const w = Care.dealWarn(t, c, d.activities, td), ppl = f.__people || [];
       extra = `<h3>사람 지도</h3>${ppl.map(p => `<div class="hq-act"><b>${p.role === '결정권자' ? '★' : ''}</b><span>${e(p.name)} · ${e(p.role)}</span><em class="${p.met ? '' : 'auto'}">${p.met ? '만남' : '만난 적 없음'}</em></div>`).join('') || '<p class="hq-muted">아직 없어요</p>'}${w.map(x => `<p class="hq-err">${e(x.text)} → ${e(x.act)}</p>`).join('')}`; }
     Hq.modal(`<h2>${e(c.name)} <em class="hq-temp ${tp.level}">${tp.label} ${tp.score}</em></h2>
