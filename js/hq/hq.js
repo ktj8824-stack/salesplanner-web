@@ -172,7 +172,7 @@ const Hq = {
   /** 본사가 보는 고객 전부를 엑셀(CSV)로 — 담당 칸을 맨 앞에, 업종이 섞여 있으면 업종 칸도 (2026-12-10) */
   exportAll() {
     const d = HqStore.data, t = this.tpl(), list = d.customers.filter(c => !(c.fields && c.fields.__sample));
-    if (!list.length) return U.toast(`내보낼 ${this.noun()}이 없어요`);
+    if (!list.length) return U.toast(`내보낼 ${U.jo(this.noun(), '이', '가')} 없어요`);
     const mixed = list.some(c => c.templateId !== d.templateId);
     const extra = [{ label: '담당', get: c => this.repName(c.repId) }].concat(mixed ? [{ label: '업종', get: c => (Templates.has(c.templateId) ? Templates.get(c.templateId).name : '') }] : []);
     ImportParse.download(ImportParse.fileName(`회사_${HqStore.pickedLabel() || t.name}`, U.today()), ImportParse.toCsv(t, list, { acts: d.activities, extra }))
@@ -208,7 +208,7 @@ const Hq = {
   openAssign() {
     const t = this.tpl();
     if (!HqStore.data.reps.length) return U.toast('배정할 영업사원이 아직 없어요');
-    const m = this.modal(`<h2>${this.noun()} 배정</h2><p class="hq-muted">배정하면 회사 ${this.noun()}이 돼요. 영업사원이 퇴사해도 회사에 남아요. 다음 날 첫 연락 알림이 자동으로 잡혀요.</p>
+    const m = this.modal(`<h2>${this.noun()} 배정</h2><p class="hq-muted">배정하면 회사 ${U.jo(this.noun(), '이', '가')} 돼요. 영업사원이 퇴사해도 회사에 남아요. 다음 날 첫 연락 알림이 자동으로 잡혀요.</p>
       <form><label>담당 영업사원<select name="rep">${this.repOptions()}</select></label>
       <label>${this.noun()} 이름<input name="name" required maxlength="40"></label>
       <label>연락처<input name="phone" inputmode="tel" maxlength="20"></label>
@@ -258,7 +258,7 @@ const Hq = {
       e.preventDefault(); const f = e.target;
       const stops = [...box.children].map(r => ({ start: r.querySelector('[name=start]').value, customerId: r.querySelector('[name=cust]').value, location: r.querySelector('[name=loc]').value.trim(), travelMin: r.querySelector('[name=tm]').value }))
         .filter(s => s.start && s.customerId);
-      if (!stops.length) return U.toast(`이 영업사원에게 배정된 ${this.noun()}이 없어요. 먼저 배정해 주세요`);
+      if (!stops.length) return U.toast(`이 영업사원에게 배정된 ${U.jo(this.noun(), '이', '가')} 없어요. 먼저 배정해 주세요`);
       try { await HqStore.sendRoute(f.rep.value, f.date.value, stops); this.close(); this.render(); U.toast(`${this.repName(f.rep.value)}님에게 ${stops.length}곳 루트를 보냈어요`); }
       catch (err) { U.toast(err.message); }
     };

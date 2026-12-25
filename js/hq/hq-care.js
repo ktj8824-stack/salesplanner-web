@@ -58,7 +58,7 @@ const HqCare = {
         ${rows.length ? rows.map(({ l, b, age }) => `<tr><td>${photo(l)}<b>${e(l.title)}</b><br><span class="hq-muted">${e(Listing.line(l).split(' · ').slice(1).join(' · '))}${l.status === 'hold' ? ' · 계약 중' : ''}</span></td>
           <td>${e(repName(l.repId))}</td><td class="${age >= cfg.staleDays ? 'hq-bad' : ''}">${age}일</td>
           <td>${b.length ? b.slice(0, 4).map(c => `${this.custBtn(c, '(' + e(repName(c.repId)) + (c.repId !== l.repId ? ' · 다른 팀원' : '') + ')')}`).join('<br>') + (b.length > 4 ? `<br><span class="hq-muted">외 ${b.length - 4}명</span>` : '') : '<span class="hq-muted">없음</span>'}</td></tr>`).join('')
-          : `<tr><td colspan="4" class="hq-muted">아직 팀원이 등록한 ${e(cfg.noun)}이 없어요</td></tr>`}
+          : `<tr><td colspan="4" class="hq-muted">아직 팀원이 등록한 ${e(U.jo(cfg.noun, '이', '가'))} 없어요</td></tr>`}
         </tbody></table>
         <p class="hq-muted">'다른 팀원' 표시는 매물 담당과 고객 담당이 달라요 — 두 사람을 이어 주면 팀 안에서 계약이 나요</p>
       </section>
@@ -88,13 +88,13 @@ const HqCare = {
       <div class="hq-cols">
         <section class="hq-card hq-wide"><h2>식고 있는 ${e(Hq.noun())} <span class="hq-muted">오래 연락 못 한 순</span></h2>
           <div class="hq-scroll"><table class="hq-table"><thead><tr><th>${e(Hq.noun())}</th><th>담당</th><th>단계</th><th>연락 없음</th><th>마지막 기록</th></tr></thead><tbody>
-          ${cooling.slice(0, 12).map(({ c, tp }) => `<tr><td>${this.custBtn(c)}</td><td>${e(this.rep(c.repId))}</td><td>${e(c.stage)}</td><td class="num hq-cool">${tp.idle}일</td><td class="hq-muted">${e(memo(c).slice(0, 34))}</td></tr>`).join('') || `<tr><td colspan="5" class="hq-muted">식고 있는 ${e(Hq.noun())}이 없어요</td></tr>`}
+          ${cooling.slice(0, 12).map(({ c, tp }) => `<tr><td>${this.custBtn(c)}</td><td>${e(this.rep(c.repId))}</td><td>${e(c.stage)}</td><td class="num hq-cool">${tp.idle}일</td><td class="hq-muted">${e(memo(c).slice(0, 34))}</td></tr>`).join('') || `<tr><td colspan="5" class="hq-muted">식고 있는 ${e(U.jo(Hq.noun(), '이', '가'))} 없어요</td></tr>`}
           </tbody></table></div></section>
         <section class="hq-card"><h2>뜨거운 ${e(Hq.noun())} <span class="hq-muted">${hot.length}</span></h2>
           ${hot.slice(0, 8).map(({ c, tp }) => `<div class="hq-act"><span>${this.custBtn(c, `${e(this.rep(c.repId))} · ${e(c.stage)}`)}</span>${this.chip(tp)}</div>`).join('') || '<p class="hq-muted">아직 없어요</p>'}
         </section>
       </div>
-      <section class="hq-card"><h2>팀원별 온도 <span class="hq-muted">식는 ${e(Hq.noun())}이 많은 팀원부터 챙겨 주세요</span></h2>
+      <section class="hq-card"><h2>팀원별 온도 <span class="hq-muted">식는 ${e(U.jo(Hq.noun(), '이', '가'))} 많은 팀원부터 챙겨 주세요</span></h2>
         ${Hq.repsSorted().map(r => { const mine = rows.filter(x => x.c.repId === r.id), k = l => mine.filter(x => x.tp.level === l).length, tot = Math.max(1, mine.length);
           return `<div class="hq-tbar"><span>${e(r.name)}</span><i><u class="hot" style="width:${k('hot') * 100 / tot}%"></u><u class="warm" style="width:${k('warm') * 100 / tot}%"></u><u class="cool" style="width:${k('cool') * 100 / tot}%"></u></i><b>${k('hot')} · ${k('warm')} · <em class="hq-cool">${k('cool')}</em></b></div>`; }).join('')}
         <p class="hq-muted">뜨거움 · 따뜻함 · 식는 중</p></section>`;
@@ -114,7 +114,7 @@ const HqCare = {
         <div class="hq-kpi"><span>놓친 약속</span><b>${sum('missed')}</b><small>정한 날짜가 지났는데 연락 없음</small></div>
         <div class="hq-kpi"><span>통화 · 메시지 · 방문</span><b>${sum('calls')} · ${sum('msgs')} · ${sum('visits')}</b><small>이번 주</small></div>
       </div>
-      <section class="hq-card"><h2>팀원별 <span class="hq-muted">놓친 약속 · 식는 ${e(Hq.noun())}이 많은 순</span></h2>
+      <section class="hq-card"><h2>팀원별 <span class="hq-muted">놓친 약속 · 식는 ${e(U.jo(Hq.noun(), '이', '가'))} 많은 순</span></h2>
         <div class="hq-scroll"><table class="hq-table"><thead><tr><th>팀원</th><th>연락</th><th>지난주</th><th>놓친 약속</th><th>식는 ${e(Hq.noun())}</th><th>통화</th><th>메시지</th><th>방문</th><th>단계 이동</th></tr></thead><tbody>
         ${rows.sort((a, b) => (b.w.missed + b.cool) - (a.w.missed + a.cool)).map(({ r, w, cool }) => `<tr><td><b>${e(r.name)}</b></td><td class="num">${w.contacts}</td><td class="num hq-muted">${w.last}</td>
           <td class="num">${w.missed ? `<em class="hq-tag warn">${w.missed}</em>` : '0'}</td><td class="num">${cool ? `<em class="hq-tag cool">${cool}</em>` : '0'}</td>
