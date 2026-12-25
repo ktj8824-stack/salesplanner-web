@@ -41,15 +41,18 @@ const HqStore = {
     ((tp && !tp.error && tp.data) || []).forEach(r => { if (r.body && Templates.has(r.base)) { coEdit[r.base] = r.body; coRows[r.base] = r.id; } });
     Templates.setEdits(coEdit);   // 고객 단계 이름을 회사 용어로 보이게 (서버에는 원래 이름)
     const linked = new Set(lk.data.map(r => r.ceo_id));
-    const customers = cu.data.map(r => Object.assign(SalesStore.fromRow(r), { repId: r.rep_id }));
+    const isGone = r => !!(r.fields && r.fields.__gone), goneIds = new Set(cu.data.filter(isGone).map(r => r.id));   // 지운 고객은 상황판 · 셈에서 모두 뺌
+    const gone = cu.data.filter(r => isGone(r) && r.owner === 'company').map(r => Object.assign(SalesStore.fromRow(r), { repId: r.rep_id }));
+    const old = gone.filter(x => this.goneLeft(x) <= 0).map(x => x.id); if (old.length) setTimeout(() => this.purge(old).catch(() => { }), 3000);   // 30일 지난 것은 완전히 지움
+    const customers = cu.data.filter(r => !isGone(r)).map(r => Object.assign(SalesStore.fromRow(r), { repId: r.rep_id }));
     const tally = {}; customers.forEach(x => { tally[x.templateId] = (tally[x.templateId] || 0) + 1; });
     // 회사 업종: 본사가 고른 것 → 없으면 팀원 고객에 가장 많이 쓰인 업종 → 없으면 아직 안 정함(null)
     const templateId = this.pickedTemplate() || Object.keys(tally).filter(id => Templates.has(id)).sort((a, b) => tally[b] - tally[a])[0] || null;
     return {
       templateId,
       reps: pr.data.filter(p => p.role === 'ceo').map(p => ({ id: p.id, name: p.name || p.login_id, phone: p.phone || '', linked: linked.has(p.id), templateId: Templates.has(p.tpl) ? p.tpl : null })),
-      customers,
-      activities: SalesStore.mapActs(ac.data.map(a => Object.assign(SalesStore.actFromRow(a), { repId: a.rep_id })), customers, 'show'),
+      customers, gone,
+      activities: SalesStore.mapActs(ac.data.filter(a => !goneIds.has(a.customer_id)).map(a => Object.assign(SalesStore.actFromRow(a), { repId: a.rep_id })), customers, 'show'),
       coEdit, coRows,
       schedules: fd.data.filter(r => !r.masked).map(r => Object.assign(Store._fromRow(r), { repId: r.ceo_id })),
       listings: ((li && !li.error && li.data) || []).map(r => Object.assign(SalesStore.listFromRow(r), { repId: r.rep_id })),
@@ -219,6 +222,39 @@ const HqStore = {
       if (error) throw new Error('배정하지 못했어요: ' + error.message);
     }
     d.customers.push(c); this._save(); return c;
+  },
+
+  /** 회사 고객 지우기 · 되살리기 (2026-12-25) — 30일 안에는 되살릴 수 있고, 지나면 완전히 지움. 영업사원 앱에서도 함께 사라짐 */
+  goneLeft(c) { return Math.max(0, SalesStore.GONE_DAYS - Math.round((Date.parse(U.today()) - Date.parse(c.fields.__gone)) / 864e5)); },
+  /** 고객 칸을 서버에서 다시 읽음 (그 사이 영업사원이 고친 것을 덮지 않게) */
+  async _fields(c) {
+    if (!this.live()) return c.fields;
+    const { data, error } = await Store.client.from('sp_customers').select('fields').eq('id', c.id).maybeSingle();
+    if (error || !data) throw new Error('고객을 다시 읽지 못했어요' + (error ? ': ' + error.message : ''));
+    return data.fields || {};
+  },
+  async trash(c) {
+    const d = this.data, fields = Object.assign({}, await this._fields(c), { __gone: U.today() });
+    if (this.live()) { const { data, error } = await Store.client.from('sp_customers').update({ fields }).eq('id', c.id).select('id'); if (error || !data.length) throw new Error('지우지 못했어요' + (error ? ': ' + error.message : '')); }
+    c.fields = fields; d.gone = (d.gone || []).concat([c]); d.customers = d.customers.filter(x => x.id !== c.id); this._save();
+  },
+  async untrash(id) {
+    const d = this.data, c = (d.gone || []).find(x => x.id === id); if (!c) return;
+    const fields = Object.assign({}, await this._fields(c)); delete fields.__gone; delete fields.__goneSch;
+    if (this.live()) { const { data, error } = await Store.client.from('sp_customers').update({ fields }).eq('id', id).select('id'); if (error || !data.length) throw new Error('되살리지 못했어요' + (error ? ': ' + error.message : '')); }
+    c.fields = fields; d.gone = d.gone.filter(x => x !== c); d.customers.push(c); this._save();
+  },
+  async purge(ids) {
+    if (!ids.length) return 0;
+    let left = 0;   // 권한이 없어 못 지운 일정 (아직 연결 안 된 영업사원 달력)
+    const d = this.data, sch = d.schedules.filter(s => s.briefing && ids.includes(s.briefing.customerId)).map(s => s.id);
+    if (this.live()) {
+      const r = await Store.client.from('sp_schedules').delete().in('briefing->>customerId', ids).select('id'); if (r.error) throw new Error('일정을 지우지 못했어요: ' + r.error.message);
+      const done = new Set(r.data.map(x => x.id)); left = sch.filter(id => !done.has(id)).length;
+      const { error } = await Store.client.from('sp_customers').delete().in('id', ids); if (error) throw new Error('지우지 못했어요: ' + error.message);
+    }
+    d.gone = (d.gone || []).filter(c => !ids.includes(c.id)); d.schedules = d.schedules.filter(s => !sch.includes(s.id)); d.activities = d.activities.filter(a => !ids.includes(a.customerId)); this._save();
+    return left;
   },
 
   /** 방문 루트 보내기 → 팀원 일정(확인 대기) + 세일즈톡 알림 */

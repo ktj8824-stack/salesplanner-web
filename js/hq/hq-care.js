@@ -78,6 +78,7 @@ const HqCare = {
     const late = d.customers.filter(c => c.nextContact && c.nextContact.date < td && Care._d.diff(td, c.nextContact.date) <= 30);
     const memo = c => { const m = Care.memos(c, d.activities, 1)[0]; return m ? m.text : ''; };
     return `${this.head('고객 온도', `팀 전체 ${Hq.noun()} ${d.customers.length}곳 · 최근 연락 · 통화 반응 · 단계 · 남은 날짜로 자동 계산`)}
+      ${(d.gone || []).length ? `<p><button class="hq-btn" data-hqc="gone">지운 ${e(Hq.noun())} ${d.gone.length}</button></p>` : ''}
       <div class="hq-kpis">
         <div class="hq-kpi dark"><span>뜨거움</span><b>${n.hot}</b><small>이번 주 성과 가능성 높음</small></div>
         <div class="hq-kpi"><span>따뜻함</span><b>${n.warm}</b><small>챙길 날이 다가옴</small></div>
@@ -228,12 +229,24 @@ const HqCare = {
       ${fu.length ? `<h3>다음 할 일</h3>${fu.map(x => `<div class="hq-act"><b class="${x.overdue ? 'hq-cool' : ''}">${this.md(x.date)}</b><span>${e(x.task)}</span></div>`).join('')}` : ''}
       ${extra}
       <h3>지나온 기록</h3>${acts.map(a => `<div class="hq-act"><b>${this.md(a.date)}</b><span>${e(Hq.actText(a))}</span><em class="${a.by}">${a.by === 'auto' ? '자동' : '직접'}</em></div>`).join('') || '<p class="hq-muted">아직 기록이 없어요</p>'}
+      <div class="hq-foot">${c.owner === 'company' ? `<button class="hq-btn" data-hqc="del" data-id="${e(c.id)}" style="margin-right:auto">지우기</button>` : ''}<button class="hq-btn" data-hq="close">닫기</button></div>`);
+  },
+  /** 지운 회사 고객 */
+  goneModal() {
+    const e = this.esc, list = this.d().gone || [];
+    Hq.modal(`<h2>지운 ${e(Hq.noun())} ${list.length}</h2><p class="hq-muted">${SalesStore.GONE_DAYS}일이 지나면 완전히 지워져요. 완전히 지우면 기록과 일정까지 사라지고 되돌릴 수 없어요.</p>
+      ${list.map(c => `<div class="hq-act"><span><b>${e(c.name)}</b> <span class="hq-muted">담당 ${e(this.rep(c.repId))} · ${this.md(c.fields.__gone)} 지움 · ${HqStore.goneLeft(c)}일 남음</span></span><button class="hq-btn" data-hqc="undel" data-id="${e(c.id)}">되살리기</button> <button class="hq-btn" data-hqc="purge" data-id="${e(c.id)}">완전히 지우기</button></div>`).join('') || '<p class="hq-muted">없어요</p>'}
       <div class="hq-foot"><button class="hq-btn" data-hq="close">닫기</button></div>`);
   },
+  async _do(fn, msg) { try { const left = await fn(); Hq.close(); Hq.render(); U.toast(left > 0 ? `${msg} · 영업사원 달력에 적힌 일정 ${left}개는 담당이 직접 지워야 해요` : msg); } catch (x) { U.toast(x.message || String(x)); } },
 
   click(el) {
     const k = el.dataset.hqc;
     if (k === 'cust') this.custModal(el.dataset.id);
+    else if (k === 'gone') this.goneModal();
+    else if (k === 'del') { const c = this.d().customers.find(x => x.id === el.dataset.id); if (c && confirm(`${c.name} — 지울까요?\n담당 영업사원 앱에서도 사라져요. 이미 잡힌 일정은 영업사원 달력에 남아요. ${SalesStore.GONE_DAYS}일 안에는 '고객 온도 → 지운 ${Hq.noun()}'에서 되살릴 수 있어요.`)) this._do(() => HqStore.trash(c), `${c.name} 지웠어요`); }
+    else if (k === 'undel') this._do(() => HqStore.untrash(el.dataset.id), '되살렸어요');
+    else if (k === 'purge') { const c = (this.d().gone || []).find(x => x.id === el.dataset.id); if (c && confirm(`${c.name} — 완전히 지울까요?\n기록과 일정까지 모두 사라지고 되돌릴 수 없어요.`)) this._do(() => HqStore.purge([c.id]), '완전히 지웠어요'); }
     else if (k === 'copyweek') { const x = document.getElementById('hqWeek'); navigator.clipboard.writeText(x ? x.textContent : '').then(() => U.toast('복사했어요'), () => U.toast('복사하지 못했어요')); }
     else if (k === 'target') { const v = prompt('이번 달 팀 수주 목표 (만 원)', String(this.tgt() || '')); if (v != null && !isNaN(Number(v))) { try { localStorage.setItem('sp_hq_target', String(Math.max(0, Number(v)))); } catch { /* */ } Hq.render(); } }
   },
