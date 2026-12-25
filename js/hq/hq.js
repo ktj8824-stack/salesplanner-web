@@ -83,7 +83,7 @@ const Hq = {
     if (b.meeting) return `미팅 — ${String(b.meeting.text || '').slice(0, 50)}`;
     if (b.paid) return `입금 ${Care.wonText(b.paid)}${HqStore.data.activities.some(x => x.body && x.body.payUndo === a.id) ? ' (취소함)' : ''}`;
     if (a.kind === 'stage') return `${b.from || '처음'} → ${b.to}`;
-    if (a.kind === 'call') return `통화 ${b.minutes || ''}분${b.result ? ' · ' + (RES[b.result] || '') : ''}${b.text ? ' — ' + b.text : ''}`;
+    if (a.kind === 'call') return `${b.result === 'noans' ? '전화 · 안 받음' : `통화${b.minutes ? ` ${b.minutes}분` : ''}${b.result ? ' · ' + (RES[b.result] || '') : ''}`}${b.text ? ' — ' + b.text : ''}`;
     if (a.kind === 'visit' && b.order) return `주문 ${b.order.items || ''}${b.order.credit ? ' · 외상' : ''}`;
     if (a.kind === 'visit') return `방문${b.tags && b.tags.length ? ' · ' + b.tags.join(' · ') : ''}${b.text ? ' — ' + b.text : ''}`;
     return b.text || a.kind;
