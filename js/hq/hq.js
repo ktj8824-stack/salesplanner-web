@@ -214,6 +214,7 @@ const Hq = {
       <label>연락처<input name="phone" inputmode="tel" maxlength="20"></label>
       <label>시작 단계<select name="stage">${t.stages.map(s => `<option>${U.esc(s)}</option>`).join('')}</select></label>
       <p class="hq-muted" data-reptpl hidden></p>
+      <p class="hq-warn" data-warn aria-live="polite" hidden></p>
       <div class="hq-foot"><button type="button" class="hq-btn" data-hq="close">취소</button><button class="hq-btn hq-dark">배정</button></div></form>`);
     // 팀원이 다른 업종을 쓰면 그 업종 단계로 (그래야 팀원 앱에서 보여요)
     const fm = m.querySelector('form'), note = m.querySelector('[data-reptpl]');
@@ -223,10 +224,15 @@ const Hq = {
       note.hidden = rt.id === t.id; note.textContent = `이 팀원은 '${rt.name}' 업종을 써서 그 단계로 배정해요`;
     };
     fm.rep.addEventListener('change', syncRep); syncRep();
+    const warn = m.querySelector('[data-warn]'), btn = fm.querySelector('.hq-dark');
+    fm.addEventListener('input', () => { warn.hidden = true; });
     m.querySelector('form').onsubmit = async e => {
-      e.preventDefault(); const f = e.target;
+      e.preventDefault(); const f = e.target; if (btn.disabled) return;
+      const dup = HqStore.dupOf(f.phone.value);   // 같은 분을 두 번 배정하면 두 사람이 따로 연락하게 됨
+      if (dup && warn.hidden) { warn.textContent = `같은 번호로 ${dup.name} 님이 이미 있어요 (담당 ${this.repName(dup.repId)}). 그래도 배정하려면 한 번 더 눌러 주세요.`; warn.hidden = false; return; }
+      btn.disabled = true;
       try { await HqStore.assignCustomer({ repId: f.rep.value, name: f.name.value.trim(), phone: f.phone.value.trim(), stage: f.stage.value }); this.close(); this.render(); U.toast(`${this.repName(f.rep.value)}님에게 배정했어요`); }
-      catch (err) { U.toast(err.message); }
+      catch (err) { U.toast(err.message); btn.disabled = false; }
     };
   },
 
@@ -244,6 +250,7 @@ const Hq = {
       <div class="hq-stops-head"><span>시간</span><span>${this.noun()}</span><span>장소</span><span>이동(분)</span></div>
       <div class="hq-stops">${row(0)}${row(1)}${row(2)}</div>
       <button type="button" class="hq-btn" data-addstop>+ 한 곳 더</button>
+      <p class="hq-warn" data-warn aria-live="polite" hidden></p>
       <div class="hq-foot"><button type="button" class="hq-btn" data-hq="close">취소</button><button class="hq-btn hq-dark">루트 보내기</button></div></form>`);
     const box = m.querySelector('.hq-stops');
     m.querySelector('[name=rep]').onchange = e => { rep = e.target.value; box.innerHTML = row(0) + row(1) + row(2); };
@@ -254,13 +261,20 @@ const Hq = {
       if (loc.dataset.auto === '1' || !loc.value.trim()) { loc.value = addrOf(e.target.value).slice(0, 80); loc.dataset.auto = '1'; }
     });
     box.addEventListener('input', e => { if (e.target.name === 'loc') e.target.dataset.auto = '0'; });
+    const warn = m.querySelector('[data-warn]'), btn = m.querySelector('form .hq-dark');
+    m.querySelector('form').addEventListener('input', () => { warn.hidden = true; });
     m.querySelector('form').onsubmit = async e => {
       e.preventDefault(); const f = e.target;
       const stops = [...box.children].map(r => ({ start: r.querySelector('[name=start]').value, customerId: r.querySelector('[name=cust]').value, location: r.querySelector('[name=loc]').value.trim(), travelMin: r.querySelector('[name=tm]').value }))
         .filter(s => s.start && s.customerId);
       if (!stops.length) return U.toast(`이 영업사원에게 배정된 ${U.jo(this.noun(), '이', '가')} 없어요. 먼저 배정해 주세요`);
+      if (btn.disabled) return; btn.disabled = true;
+      if (warn.hidden) {   // 겹치거나 이동 시간이 모자라면 한 번 알려 주고, 한 번 더 누르면 보냄
+        const w = await HqStore.routeWarn(f.rep.value, f.date.value, stops);
+        if (w.length) { warn.innerHTML = `${w.map(x => U.esc(x)).join('<br>')}<br><b>그래도 보내려면 한 번 더 눌러 주세요.</b>`; warn.hidden = false; btn.disabled = false; return; }
+      }
       try { await HqStore.sendRoute(f.rep.value, f.date.value, stops); this.close(); this.render(); U.toast(`${this.repName(f.rep.value)}님에게 ${stops.length}곳 루트를 보냈어요`); }
-      catch (err) { U.toast(err.message); }
+      catch (err) { U.toast(err.message); btn.disabled = false; }
     };
   },
 
