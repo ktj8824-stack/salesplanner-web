@@ -258,6 +258,21 @@ const HqStore = {
   },
 
   /** 방문 루트 보내기 → 팀원 일정(확인 대기) + 세일즈톡 알림 */
+  /** 같은 번호로 이미 있는 회사 고객 (2026-12-27) */
+  dupOf(phone) { const n = v => String(v || '').replace(/\D/g, ''), d = n(phone); return d.length >= 9 ? this.data.customers.find(c => n(c.phone) === d) || null : null; },
+  /** 보내기 전에 확인할 것: 루트 안에서 겹침 · 이동 시간 부족 · 그날 이미 있는 일정과 겹침 (2026-12-27) → 알려 줄 글 목록 */
+  async routeWarn(repId, date, stops) {
+    if (this.live()) try { await this.ensureRange(date, date); } catch { }   // 멀리 있는 날은 일정을 더 불러와서 비교
+    const mn = v => { const [h, m] = String(v).split(':').map(Number); return h * 60 + m; }, hm = v => `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`, out = [];
+    const list = stops.map(s => { const a = mn(s.start), c = this.data.customers.find(x => x.id === s.customerId); return { a, b: Math.min(a + 60, 1439), go: Number(s.travelMin) || 0, name: c ? c.name : '고객' }; }).sort((x, y) => x.a - y.a);
+    list.forEach((s, i) => { const p = list[i - 1]; if (!p) return;
+      if (s.a < p.b) out.push(`${hm(p.a)} ${p.name} · ${hm(s.a)} ${s.name} 시간이 겹쳐요 (한 곳에 1시간으로 계산)`);
+      else if (s.a - s.go < p.b) out.push(`${p.name}에서 ${hm(p.b)}에 끝나면 ${hm(s.a)} ${s.name}까지 이동 ${s.go}분이 모자라요`); });
+    const had = this.data.schedules.filter(s => s.repId === repId && s.date === date && s.status !== 'cancelled' && s.start && s.end);
+    list.forEach(s => { const h = had.find(x => mn(x.start) < s.b && mn(x.end) > s.a); if (h) out.push(`${hm(s.a)} ${s.name} — 그 시간에 이미 일정이 있어요 (${h.start}~${h.end})`); });
+    return out;
+  },
+
   async sendRoute(repId, date, stops) {
     const d = this.data, rep = d.reps.find(r => r.id === repId);
     if (this.live() && rep && !rep.linked) throw new Error(`${rep.name}님과 아직 연결되지 않았어요. '계정 관리'에서 연결한 뒤 보낼 수 있어요`);

@@ -31,6 +31,7 @@ const HqCare = {
   },
   head(title, sub) { return `<div class="hq-head"><div><div class="hq-muted">${this.esc(sub || '')}</div><h1>${this.esc(title)}</h1></div></div>`; },
   custBtn(c, extra) { return `<button class="hq-linkbtn" data-hqc="cust" data-id="${this.esc(c.id)}"><b>${this.esc(c.name)}</b>${extra ? ` <span class="hq-muted">${extra}</span>` : ''}</button>`; },
+  unit() { return this.ty() === 'personal' ? '명' : '곳'; },   // 고객은 명 · 거래처는 곳 (2026-12-28)
   chip(tp) { return `<em class="hq-temp ${tp.level}">${tp.label} ${tp.score}</em>`; },
 
   // ───────── 팀 매물 · 짝 맞추기 (중고차 · 부동산 · 분양) ─────────
@@ -54,18 +55,18 @@ const HqCare = {
         <div class="hq-kpi"><small>다른 팀원 고객과 맞음</small><b>${cross}</b><span class="hq-muted">팀 안에서 이어 주기</span></div>
       </div>
       <section class="hq-card"><h2>${e(cfg.noun)}마다 찾던 고객 <span class="hq-muted">많은 순</span></h2>
-        <table class="hq-table"><thead><tr><th>${e(cfg.noun)}</th><th>담당</th><th>들어온 지</th><th>찾던 고객 (담당)</th></tr></thead><tbody>
+        <div class="hq-scroll"><table class="hq-table"><thead><tr><th>${e(cfg.noun)}</th><th>담당</th><th>들어온 지</th><th>찾던 고객 (담당)</th></tr></thead><tbody>
         ${rows.length ? rows.map(({ l, b, age }) => `<tr><td>${photo(l)}<b>${e(l.title)}</b><br><span class="hq-muted">${e(Listing.line(l).split(' · ').slice(1).join(' · '))}${l.status === 'hold' ? ' · 계약 중' : ''}</span></td>
           <td>${e(repName(l.repId))}</td><td class="${age >= cfg.staleDays ? 'hq-bad' : ''}">${age}일</td>
           <td>${b.length ? b.slice(0, 4).map(c => `${this.custBtn(c, '(' + e(repName(c.repId)) + (c.repId !== l.repId ? ' · 다른 팀원' : '') + ')')}`).join('<br>') + (b.length > 4 ? `<br><span class="hq-muted">외 ${b.length - 4}명</span>` : '') : '<span class="hq-muted">없음</span>'}</td></tr>`).join('')
           : `<tr><td colspan="4" class="hq-muted">아직 팀원이 등록한 ${e(U.jo(cfg.noun, '이', '가'))} 없어요</td></tr>`}
-        </tbody></table>
+        </tbody></table></div>
         <p class="hq-muted">'다른 팀원' 표시는 매물 담당과 고객 담당이 달라요 — 두 사람을 이어 주면 팀 안에서 계약이 나요</p>
       </section>
       <section class="hq-card"><h2>팀원별</h2>
-        <table class="hq-table"><thead><tr><th>팀원</th><th>판매 중</th><th>${cfg.staleDays}일 넘음</th><th>이번 달 판매</th></tr></thead><tbody>
+        <div class="hq-scroll"><table class="hq-table"><thead><tr><th>팀원</th><th>판매 중</th><th>${cfg.staleDays}일 넘음</th><th>이번 달 판매</th></tr></thead><tbody>
         ${perRep.map(({ r, s }) => `<tr><td>${e(r.name)}</td><td>${s.open}</td><td class="${s.stale ? 'hq-bad' : ''}">${s.stale}</td><td>${s.soldMonth}</td></tr>`).join('')}
-        </tbody></table></section>`;
+        </tbody></table></div></section>`;
   },
 
   // ───────── 고객 온도 (팀 전체) ─────────
@@ -77,7 +78,7 @@ const HqCare = {
     const hot = rows.filter(r => r.tp.level === 'hot').sort((a, b) => b.tp.score - a.tp.score);
     const late = d.customers.filter(c => c.nextContact && c.nextContact.date < td && Care._d.diff(td, c.nextContact.date) <= 30);
     const memo = c => { const m = Care.memos(c, d.activities, 1)[0]; return m ? m.text : ''; };
-    return `${this.head('고객 온도', `팀 전체 ${Hq.noun()} ${d.customers.length}곳 · 최근 연락 · 통화 반응 · 단계 · 남은 날짜로 자동 계산`)}
+    return `${this.head('고객 온도', `팀 전체 ${Hq.noun()} ${d.customers.length}${this.unit()} · 최근 연락 · 통화 반응 · 단계 · 남은 날짜로 자동 계산`)}
       ${(d.gone || []).length ? `<p><button class="hq-btn" data-hqc="gone">지운 ${e(Hq.noun())} ${d.gone.length}</button></p>` : ''}
       <div class="hq-kpis">
         <div class="hq-kpi dark"><span>뜨거움</span><b>${n.hot}</b><small>이번 주 성과 가능성 높음</small></div>
@@ -131,7 +132,7 @@ const HqCare = {
     const byId = new Map(d.customers.map(c => [c.id, c]));   // 고객마다 그 고객 업종의 성사 단계로 셈
     const wins = d.activities.filter(a => a.kind === 'stage' && a.body && a.date >= Care.weekStart(td) && a.body.to === Templates.winStage(Hq.tplOf(byId.get(a.customerId)))).length;
     const L = [`[팀 주간 보고 · ${this.md(Care.weekStart(td))}~${this.md(td)}]`,
-      `■ 연락한 ${Hq.noun()} ${sum('contacts')}곳 (지난주 ${sum('last')}) · 통화 ${sum('calls')} · 메시지 ${sum('msgs')} · 방문 ${sum('visits')}`,
+      `■ 연락한 ${Hq.noun()} ${sum('contacts')}${this.unit()} (지난주 ${sum('last')}) · 통화 ${sum('calls')} · 메시지 ${sum('msgs')} · 방문 ${sum('visits')}`,
       `■ '${win}' 도달 ${wins}건 · 놓친 약속 ${sum('missed')}건`];
     const worst = rows.filter(x => x.w.missed + x.cool > 0).sort((a, b) => (b.w.missed + b.cool) - (a.w.missed + a.cool)).slice(0, 2);
     if (worst.length) L.push('■ 챙길 팀원: ' + worst.map(x => `${x.r.name}(놓친 약속 ${x.w.missed} · 식는 ${Hq.noun()} ${x.cool})`).join(', '));

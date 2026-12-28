@@ -366,8 +366,8 @@ const Sec = {
       try { await Store.send(`'${t ? t.title : '일정'}' 조정 요청 확인했어요. 바로 조정할게요.`, { ref: b.dataset.seenadj }); U.toast('영업사원에게 확인했다고 알렸어요'); }
       catch (err) { U.toast('보내지 못했어요: ' + (err.message || err)); }
     }));
-    el.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => this.shiftSchedule(b.dataset.shift, b.dataset.to, b.dataset.clash)));
-    el.querySelectorAll('[data-nudge]').forEach(b => b.addEventListener('click', () => this.nudge(b.dataset.nudge)));
+    el.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => U.once(b, () => this.shiftSchedule(b.dataset.shift, b.dataset.to, b.dataset.clash))));
+    el.querySelectorAll('[data-nudge]').forEach(b => b.addEventListener('click', () => U.once(b, () => this.nudge(b.dataset.nudge))));
     el.querySelectorAll('.ev.masked').forEach(b => b.addEventListener('click', e => e.stopPropagation()));
   },
 
@@ -636,7 +636,7 @@ const Sec = {
     f.addEventListener('change', reOrigin);
     f.addEventListener('input', () => { this.dirty = true; this.syncForm(f, back); });
     f.addEventListener('change', () => this.syncForm(f, back));
-    f.addEventListener('submit', async e => { e.preventDefault(); if (await this.save(f)) { this.dirty = false; this.edit = null; back.remove(); } });
+    f.addEventListener('submit', e => { e.preventDefault(); U.once(f, async () => { if (await this.save(f)) { this.dirty = false; this.edit = null; back.remove(); } }); });   // 느릴 때 두 번 눌러도 한 건만
     // 배운 이동 시간 적용 · 추천 장소 고르기
     back.addEventListener('click', e => {
       const ap = e.target.closest('[data-applymin]');
@@ -943,10 +943,10 @@ const Sec = {
     back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) back.remove(); });
     document.body.appendChild(back);
     back.querySelector('#brDate').addEventListener('change', e => { back.remove(); this.openBrief(e.target.value); });
-    back.querySelector('[data-send]')?.addEventListener('click', async () => {
+    back.querySelector('[data-send]')?.addEventListener('click', e => U.once(e.currentTarget, async () => {
       try { await Store.send(back.querySelector('#brText').value.trim(), { ref: 'brief:' + ymd }); back.remove(); U.toast('브리핑을 보냈어요. 영업사원 앱 홈에 표시돼요'); }
       catch (err) { U.toast('보내지 못했어요: ' + (err.message || err)); }
-    });
+    }));
   },
 
   // ───────── 세일즈톡 서랍 ─────────
@@ -976,7 +976,7 @@ const Sec = {
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const v = form.body.value.trim(); if (!v) return;
-      try { form.body.value = ''; await Store.send(v); } catch (err) { U.toast('보내지 못했어요: ' + (err.message || err)); }
+      try { form.body.value = ''; await Store.send(v); } catch (err) { const i = document.querySelector('#drSend [name=body]'); if (i && !i.value) i.value = v; U.toast('보내지 못했어요: ' + (err.message || err)); }
     });
     this.renderHead();
   },
