@@ -12,7 +12,8 @@ const DocRead = {
   /** 글자를 못 읽는 형식 (이름 · 날짜로만 찾아요) */
   nameOnly(name) { return ['xls', 'doc'].includes(this.ext(name)); },
 
-  async text(blob, name) {
+  /** opt.rows: PDF를 보이는 줄대로 (표의 품목 이름과 금액이 한 줄에) — 영업사원 앱의 요점 뽑기 */
+  async text(blob, name, opt) {
     const ext = this.ext(name);
     try {
       let t = '';
@@ -21,7 +22,7 @@ const DocRead = {
       else if (ext === 'docx') t = await this.zipXml(blob, /^word\/document\.xml$/, /<\/w:p>/g, /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g);
       else if (ext === 'pptx') t = await this.zipXml(blob, /^ppt\/slides\/slide\d+\.xml$/, /<\/a:p>/g, /<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g);
       else if (ext === 'hwp') t = await this.hwp(blob);
-      else if (ext === 'pdf') t = await this.pdf(blob);
+      else if (ext === 'pdf') t = await this.pdf(blob, opt && opt.rows);
       else if (['csv', 'txt'].includes(ext)) t = this.decode(new Uint8Array(await blob.arrayBuffer()));
       return t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, this.MAX);
     } catch (e) { console.warn('읽기 실패', name, e); return ''; }
@@ -75,12 +76,19 @@ const DocRead = {
     if (!this._pdf) { this._pdf = import(this.base() + 'pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = this.base() + 'pdf.worker.min.mjs'; return m; }); }
     return this._pdf;
   },
-  async pdf(blob) {
+  /** 글자 조각들을 위 → 아래, 왼쪽 → 오른쪽으로 모아 줄로 */
+  pdfRows(items) {
+    const it = items.filter(x => x.str && x.str.trim() && x.transform).map(x => ({ s: x.str, x: x.transform[4], y: x.transform[5], w: x.width || 0, h: Math.abs(x.transform[3]) || x.height || 10 })).sort((a, b) => b.y - a.y || a.x - b.x), rows = [];
+    for (const x of it) { const r = rows[rows.length - 1]; if (r && Math.abs(r.y - x.y) <= Math.max(2, Math.min(r.h, x.h) * 0.45)) r.l.push(x); else rows.push({ y: x.y, h: x.h, l: [x] }); }
+    return rows.map(r => { let s = '', end = null; for (const x of r.l.sort((a, b) => a.x - b.x)) { s += (end != null && x.x - end > x.h * 0.1 && !/\s$/.test(s) && !/^\s/.test(x.s) ? ' ' : '') + x.s; end = x.x + x.w; } return s.trim(); });
+  },
+  async pdf(blob, rows) {
     const lib = await this.pdfLib();
     const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), cMapUrl: this.base() + 'cmaps/', cMapPacked: true, isEvalSupported: false }).promise;
     const out = [];
     for (let i = 1; i <= Math.min(doc.numPages, 30); i++) {
       const tc = await (await doc.getPage(i)).getTextContent();
+      if (rows) { out.push(...this.pdfRows(tc.items)); continue; }
       let line = '', lastY = null;
       for (const it of tc.items) {
         const y = it.transform ? Math.round(it.transform[5]) : null;

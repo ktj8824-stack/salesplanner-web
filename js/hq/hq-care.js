@@ -218,6 +218,7 @@ const HqCare = {
     const fu = Templates.followups(t, c, td).filter(x => Care._d.diff(x.date, td) <= 60).slice(0, 4);
     const acts = d.activities.filter(a => a.customerId === c.id).slice(0, 8);
     const facts = t.fields.map(x => [x.label, f[x.key]]).filter(([, v]) => v !== undefined && v !== null && v !== '');
+    const pr = Props.list(c, t.stages.indexOf(c.stage) >= t.stages.indexOf(Templates.winStage(t)));   // 팀원이 준 제안 · 견적 요약
     let extra = '';
     if (ty === 'personal') { const cs = Care.careSteps(t, c, d.activities, td); if (cs.length) extra = `<h3>계약 후 관리</h3>${cs.map(s => `<div class="hq-act"><b>${this.md(s.date)}</b><span>${e(s.label)}</span><em class="${s.state === 'done' ? '' : 'auto'}">${s.state === 'done' ? '연락함' : s.state === 'due' ? '연락할 때' : '예정'}</em></div>`).join('')}`; }
     if (ty === 'route') { const ar = Care.arOpen(c); extra = `<h3>등급 ${e(Care.grade(c))}급 · 받을 돈 ${Care.wonText(ar.reduce((n, x) => n + x.a, 0))}</h3>${ar.map(x => `<div class="hq-act"><b>${this.md(x.d)}</b><span>${Care.wonText(x.a)} · ${Care._d.diff(td, x.d)}일째</span></div>`).join('')}`; }
@@ -228,6 +229,7 @@ const HqCare = {
       ${facts.length ? `<dl class="hq-facts">${facts.slice(0, 6).map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>` : ''}
       <h3>기억할 것 <span class="hq-muted">팀원 기록에서</span></h3>${mem.length ? `<ul class="hq-mem">${mem.map(m => `<li>${e(m.text)} <span class="hq-muted">(${this.md(m.date)})</span></li>`).join('')}</ul>` : '<p class="hq-muted">아직 남긴 말이 없어요</p>'}
       ${fu.length ? `<h3>다음 할 일</h3>${fu.map(x => `<div class="hq-act"><b class="${x.overdue ? 'hq-cool' : ''}">${this.md(x.date)}</b><span>${e(x.task)}</span></div>`).join('')}` : ''}
+      ${pr.length ? `<h3>제안 · 견적 <span class="hq-muted">${pr.length}건</span></h3>${pr.slice(0, 6).map(x => `<details class="hq-prop"><summary><b>${this.md(x.date)}</b> ${e(Props.oneLine(x))} <em>${Props.ST[x.st]}</em></summary>${(x.lines || []).length ? `<ul class="hq-mem">${x.lines.map(s => `<li>${e(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}` : ''}
       ${extra}
       <h3>지나온 기록</h3>${acts.map(a => `<div class="hq-act"><b>${this.md(a.date)}</b><span>${e(Hq.actText(a))}</span><em class="${a.by}">${a.by === 'auto' ? '자동' : '직접'}</em></div>`).join('') || '<p class="hq-muted">아직 기록이 없어요</p>'}
       <div class="hq-foot">${c.owner === 'company' ? `<button class="hq-btn" data-hqc="del" data-id="${e(c.id)}" style="margin-right:auto">지우기</button>` : ''}<button class="hq-btn" data-hq="close">닫기</button></div>`);

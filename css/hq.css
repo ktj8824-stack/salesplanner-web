@@ -209,3 +209,6 @@ body.dc-drag .hq-main { outline: 3px dashed #c9a45c; outline-offset: -8px; }
 .qt-sum .big { font-size: 22px; }
 .qt-map { flex-direction: row !important; align-items: center; justify-content: space-between; }
 .qt-map input { width: 110px; text-transform: uppercase; }
+
+/* 제안 · 견적 요약 */
+.hq-prop { border-top: 1px solid var(--line-2); padding: 7px 0; font-size: 13.5px; } .hq-prop summary { cursor: pointer; } .hq-prop em { font-style: normal; color: var(--slate); }
