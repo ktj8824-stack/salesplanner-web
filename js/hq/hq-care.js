@@ -47,11 +47,11 @@ const HqCare = {
     const cross = rows.reduce((n, r) => n + r.b.filter(c => c.repId !== r.l.repId).length, 0);
     const perRep = d.reps.map(r => { const mine = L.filter(l => l.repId === r.id); const s = Listing.summary(mine, td, cfg.staleDays); return { r, s }; });
     const photo = l => { const p = ((l.fields || {}).__photos || [])[0]; return p ? `<img class="hq-lthumb" src="${e(p.u)}" alt="">` : ''; };
-    return `${this.head('팀 매물 · 짝 맞추기', `${cfg.noun} ${sm.open}${cfg.unit} 판매 중 · 팀원 고객과 짝 맞춤`)}
+    return `${this.head('팀 매물 · 짝 맞추기', `${cfg.noun} ${sm.open}${cfg.unit} ${cfg.deal || '판매'} 중 · 팀원 고객과 짝 맞춤`)}
       <div class="hq-kpis">
-        <div class="hq-kpi"><small>판매 중</small><b>${sm.open}</b><span class="hq-muted">계약 중 ${sm.hold}</span></div>
+        <div class="hq-kpi"><small>${cfg.deal || '판매'} 중</small><b>${sm.open}</b><span class="hq-muted">계약 중 ${sm.hold}</span></div>
         <div class="hq-kpi ${sm.stale ? 'warn' : ''}"><small>${cfg.staleDays}일 넘은 ${e(cfg.noun)}</small><b>${sm.stale}</b><span class="hq-muted">가격 다시 보기</span></div>
-        <div class="hq-kpi"><small>이번 달 판매</small><b>${sm.soldMonth}</b><span class="hq-muted">팀 전체</span></div>
+        <div class="hq-kpi"><small>이번 달 ${cfg.deal || '판매'}</small><b>${sm.soldMonth}</b><span class="hq-muted">팀 전체</span></div>
         <div class="hq-kpi"><small>다른 팀원 고객과 맞음</small><b>${cross}</b><span class="hq-muted">팀 안에서 이어 주기</span></div>
       </div>
       <section class="hq-card"><h2>${e(cfg.noun)}마다 찾던 고객 <span class="hq-muted">많은 순</span></h2>
@@ -64,7 +64,7 @@ const HqCare = {
         <p class="hq-muted">'다른 팀원' 표시는 매물 담당과 고객 담당이 달라요 — 두 사람을 이어 주면 팀 안에서 계약이 나요</p>
       </section>
       <section class="hq-card"><h2>팀원별</h2>
-        <div class="hq-scroll"><table class="hq-table"><thead><tr><th>팀원</th><th>판매 중</th><th>${cfg.staleDays}일 넘음</th><th>이번 달 판매</th></tr></thead><tbody>
+        <div class="hq-scroll"><table class="hq-table"><thead><tr><th>팀원</th><th>${cfg.deal || '판매'} 중</th><th>${cfg.staleDays}일 넘음</th><th>이번 달 ${cfg.deal || '판매'}</th></tr></thead><tbody>
         ${perRep.map(({ r, s }) => `<tr><td>${e(r.name)}</td><td>${s.open}</td><td class="${s.stale ? 'hq-bad' : ''}">${s.stale}</td><td>${s.soldMonth}</td></tr>`).join('')}
         </tbody></table></div></section>`;
   },
