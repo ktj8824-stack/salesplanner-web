@@ -73,7 +73,7 @@ const HqCare = {
   temp() {
     const t = this.T(), td = U.today(), d = this.d(), e = this.esc;
     const rows = d.customers.map(c => ({ c, tp: Care.temp(t, c, d.activities, td) }));
-    const n = { hot: 0, warm: 0, cool: 0 }; rows.forEach(r => n[r.tp.level]++);
+    const n = { hot: 0, warm: 0, cool: 0 }, lb = Lost.board(d.customers, td); rows.forEach(r => n[r.tp.level]++);
     const cooling = rows.filter(r => r.tp.cooling).sort((a, b) => b.tp.idle - a.tp.idle);
     const hot = rows.filter(r => r.tp.level === 'hot').sort((a, b) => b.tp.score - a.tp.score);
     const late = d.customers.filter(c => c.nextContact && c.nextContact.date < td && Care._d.diff(td, c.nextContact.date) <= 30);
@@ -95,6 +95,8 @@ const HqCare = {
           ${hot.slice(0, 8).map(({ c, tp }) => `<div class="hq-act"><span>${this.custBtn(c, `${e(this.rep(c.repId))} · ${e(c.stage)}`)}</span>${this.chip(tp)}</div>`).join('') || '<p class="hq-muted">아직 없어요</p>'}
         </section>
       </div>
+      ${lb.total ? `<section class="hq-card"><h2>놓친 이유 <span class="hq-muted">최근 1년 · ${lb.total}${this.unit()}${lb.back ? ` · 다시 살린 ${e(Hq.noun())} ${lb.back}${this.unit()}` : ''}</span></h2>
+        ${lb.why.map(w => `<div class="hq-tbar"><span>${e(w.name)}</span><i><u class="warm" style="width:${w.n * 100 / lb.total}%"></u></i><b>${w.n}</b></div>`).join('')}</section>` : ''}
       <section class="hq-card"><h2>팀원별 온도 <span class="hq-muted">식는 ${e(U.jo(Hq.noun(), '이', '가'))} 많은 팀원부터 챙겨 주세요</span></h2>
         ${Hq.repsSorted().map(r => { const mine = rows.filter(x => x.c.repId === r.id), k = l => mine.filter(x => x.tp.level === l).length, tot = Math.max(1, mine.length);
           return `<div class="hq-tbar"><span>${e(r.name)}</span><i><u class="hot" style="width:${k('hot') * 100 / tot}%"></u><u class="warm" style="width:${k('warm') * 100 / tot}%"></u><u class="cool" style="width:${k('cool') * 100 / tot}%"></u></i><b>${k('hot')} · ${k('warm')} · <em class="hq-cool">${k('cool')}</em></b></div>`; }).join('')}
@@ -219,6 +221,7 @@ const HqCare = {
     const acts = d.activities.filter(a => a.customerId === c.id).slice(0, 8);
     const facts = t.fields.map(x => [x.label, f[x.key]]).filter(([, v]) => v !== undefined && v !== null && v !== '');
     const pr = Props.list(c, t.stages.indexOf(c.stage) >= t.stages.indexOf(Templates.winStage(t)));   // 팀원이 준 제안 · 견적 요약
+    const lost = Lost.of(c);
     let extra = '';
     if (ty === 'personal') { const cs = Care.careSteps(t, c, d.activities, td); if (cs.length) extra = `<h3>계약 후 관리</h3>${cs.map(s => `<div class="hq-act"><b>${this.md(s.date)}</b><span>${e(s.label)}</span><em class="${s.state === 'done' ? '' : 'auto'}">${s.state === 'done' ? '연락함' : s.state === 'due' ? '연락할 때' : '예정'}</em></div>`).join('')}`; }
     if (ty === 'route') { const ar = Care.arOpen(c); extra = `<h3>등급 ${e(Care.grade(c))}급 · 받을 돈 ${Care.wonText(ar.reduce((n, x) => n + x.a, 0))}</h3>${ar.map(x => `<div class="hq-act"><b>${this.md(x.d)}</b><span>${Care.wonText(x.a)} · ${Care._d.diff(td, x.d)}일째</span></div>`).join('')}`; }
@@ -229,6 +232,7 @@ const HqCare = {
       ${facts.length ? `<dl class="hq-facts">${facts.slice(0, 6).map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>` : ''}
       <h3>기억할 것 <span class="hq-muted">팀원 기록에서</span></h3>${mem.length ? `<ul class="hq-mem">${mem.map(m => `<li>${e(m.text)} <span class="hq-muted">(${this.md(m.date)})</span></li>`).join('')}</ul>` : '<p class="hq-muted">아직 남긴 말이 없어요</p>'}
       ${fu.length ? `<h3>다음 할 일</h3>${fu.map(x => `<div class="hq-act"><b class="${x.overdue ? 'hq-cool' : ''}">${this.md(x.date)}</b><span>${e(x.task)}</span></div>`).join('')}` : ''}
+      ${lost ? `<p class="hq-lost"><b>안 하기로 함</b> · ${e(Lost.name(lost.why))}${lost.note ? ` (${e(lost.note)})` : ''} · ${this.md(lost.at)}${lost.back ? ` · ${this.md(lost.back)} 다시 연락` : ''}</p>` : ''}
       ${pr.length ? `<h3>제안 · 견적 <span class="hq-muted">${pr.length}건</span></h3>${pr.slice(0, 6).map(x => `<details class="hq-prop"><summary><b>${this.md(x.date)}</b> ${e(Props.oneLine(x))} <em>${Props.ST[x.st]}</em></summary>${(x.lines || []).length ? `<ul class="hq-mem">${x.lines.map(s => `<li>${e(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}` : ''}
       ${extra}
       <h3>지나온 기록</h3>${acts.map(a => `<div class="hq-act"><b>${this.md(a.date)}</b><span>${e(Hq.actText(a))}</span><em class="${a.by}">${a.by === 'auto' ? '자동' : '직접'}</em></div>`).join('') || '<p class="hq-muted">아직 기록이 없어요</p>'}
