@@ -211,19 +211,25 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 24px}footer p{flex:1 1 100%}foote
 </div></section>
 </main>
 
-<footer><div class="in"><p>세일즈플래너는 고객관리 도구예요. 보험 상품을 판매하거나 추천하지 않아요. 화면 속 고객 이름은 모두 가상이에요.</p>
+<footer><div class="in"><p>세일즈플래너는 고객관리 도구예요. 보험 상품을 판매하거나 추천하지 않아요. 화면 속 고객 이름은 모두 가상이에요. 이 페이지는 쿠키를 쓰지 않고, 누구인지 알 수 없게 열어 본 횟수와 단추를 누른 횟수만 세요.</p>
  <a href="https://ktj8824-stack.github.io/salesplanner-app/privacy.html">개인정보 처리방침</a><a href="https://ktj8824-stack.github.io/salesplanner-app/delete-account.html">계정 삭제 안내</a><span style="padding:8px 0">세일즈플래너 운영팀</span></div></footer>
 
 <script>
 {
- // 방문자 측정: 구글 애널리틱스 측정 ID(G-로 시작)를 넣으면 켜져요. 비워 두면 아무것도 보내지 않아요.
- const GA_ID = '';
- if (GA_ID) {
-  const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.append(s);
-  window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', GA_ID);
- }
- const track = (name, data) => { if (window.gtag) gtag('event', name, data); };
- document.querySelectorAll('[data-cta]').forEach(a => a.addEventListener('click', () => track('start_click', { place: a.dataset.cta })));
+ // 방문 세기: 누가 왔는지는 보내지 않고 숫자만 더함 (쿠키 없음 · 서버 supabase/page-stats.sql)
+ // 들어온 곳은 주소 끝에 ?from=kakao 처럼 붙여 구분. ?from=me 는 세지 않음 (운영자가 확인할 때)
+ const SRC = ['kakao', 'naver', 'google', 'insta', 'youtube', 'cafe', 'friend', 'ad'];
+ const from = (new URLSearchParams(location.search).get('from') || '').toLowerCase(), ref = (() => { try { return new URL(document.referrer).hostname; } catch { return ''; } })();
+ const source = SRC.includes(from) ? from : from ? 'etc' : /kakao/.test(ref) ? 'kakao' : /naver/.test(ref) ? 'naver' : /google/.test(ref) ? 'google' : /instagram/.test(ref) ? 'insta' : /youtube/.test(ref) ? 'youtube' : ref && ref !== location.hostname ? 'etc' : 'direct';
+ const counting = location.hostname === 'ktj8824-stack.github.io' && from !== 'me' && !navigator.webdriver, done = new Set();
+ const track = event => {
+  if (!counting || done.has(event)) return; done.add(event);   // 한 번 열었을 때 같은 행동은 한 번만
+  fetch('https://qkofajeyugzfmlibpzxj.supabase.co/rest/v1/rpc/sp_count_page', { method: 'POST', keepalive: true, credentials: 'omit',
+   headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_4eh2d_s3jh-U2XXA3pCrCA_Wqrfbp3f' },   // 공개용 키 (config.js 와 같은 것)
+   body: JSON.stringify({ p_page: 'insurance', p_event: event, p_source: source }) }).catch(() => {});
+ };
+ track('open');
+ document.querySelectorAll('[data-cta]').forEach(a => a.addEventListener('click', () => track(a.dataset.cta === 'team' ? 'team' : 'start')));
 
  const $ = id => document.getElementById(id);
 
@@ -268,7 +274,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 24px}footer p{flex:1 1 100%}foote
   $('ask').textContent = DOCS[k][0];
   $('claimmsg').textContent = `이수아님, 박지훈입니다. ${k} 보험금 청구에 필요한 서류 정리해 드려요.\n${DOCS[k][1].map(d => '· ' + d).join('\n')}\n병원 원무과에서 한 번에 떼실 수 있어요. 사진 찍어 보내 주시면 접수는 제가 도와드릴게요.\n(서류는 보험사 · 상품마다 조금 다를 수 있어요)`;
  };
- $('chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { show(c.textContent); track('try_claim', { kind: c.textContent }); } });
+ $('chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { show(c.textContent); track('try_claim'); } });
  show('통원');
 }
 </script></body></html>
